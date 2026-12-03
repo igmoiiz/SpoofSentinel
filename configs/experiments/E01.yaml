@@ -1,0 +1,5 @@
+# E01 — baseline: SimpleCNN + log-spectrogram, no augmentation
+exp_id: E01
+frontend: {name: logspec}
+model: {name: simple_cnn, batchnorm: true, dropout: 0.3}
+augment: {enabled: false}

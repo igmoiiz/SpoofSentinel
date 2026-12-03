@@ -1,0 +1,13 @@
+data/raw/
+data/processed/*
+!data/processed/manifests/
+cache/
+runs/*
+!runs/.gitkeep
+api/model/*.pt
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+*.egg-info/
+.DS_Store

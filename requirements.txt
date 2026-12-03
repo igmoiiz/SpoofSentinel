@@ -1,0 +1,24 @@
+# Install torch/torchaudio FIRST from the PyTorch index with a CUDA build that supports sm_61 (GTX 1070).
+# Example (VERIFY current availability): pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu126
+torch
+torchaudio
+torchvision          # resnet18 definition only
+soundfile
+numpy
+pandas
+scipy
+scikit-learn         # roc_curve, metrics
+matplotlib
+pyyaml
+tqdm
+tensorboard
+torchinfo
+fastapi
+uvicorn[standard]
+python-multipart
+pytest
+httpx                # FastAPI TestClient
+# Optional, add only when the experiment needs it (log in DECISIONS.md):
+# nnAudio            # E04 CQT
+# transformers       # E20/E21 SSL
+# optuna             # E16

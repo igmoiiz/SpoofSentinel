@@ -1,0 +1,8 @@
+# E20 — frozen WavLM-base pooled features + trainable head (comparison row only)
+exp_id: E20
+frontend: {name: raw}
+model: {name: ssl_head, dropout: 0.3}
+ssl: {model_id: microsoft/wavlm-base, pooling: mean_std, head_hidden: 256}
+optim: {name: adamw, lr: 1.0e-3, weight_decay: 1.0e-4}
+train: {batch_size: 128}
+augment: {enabled: false}

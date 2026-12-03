@@ -1,0 +1,48 @@
+# Roadmap (today: 2026-12-03)
+
+## Phase 1 — due 2026-12-07 (proposal PDF)
+
+### Day 1 (Dec 3–4): environment and data
+- [ ] Create the repo skeleton exactly as in CLAUDE.md §4; `git init`; `.gitignore`.
+- [ ] `scripts/verify_env.py`: Python, torch version, CUDA availability, `sm_61` in the arch list, soundfile/libsndfile version, free disk space on the data paths. Fail with a clear message.
+- [ ] Start the downloads in the background immediately: `LA.zip` (HDD), `release_in_the_wild.zip`. They are large and are the critical path.
+- [ ] `config.py` + `configs/base.yaml` loading and merging, with a test.
+
+### Day 2 (Dec 4–5): manifests and EDA
+- [ ] `data/manifests.py` + `scripts/build_manifests.py` with all validations from DATA.md §3, plus tests on a tiny fake protocol file.
+- [ ] `scripts/run_eda.py` → every output in DATA.md §4 (CSV + PNG, 150 dpi, consistent style).
+- [ ] `notebooks/01_eda.ipynb` that loads and displays the EDA outputs.
+
+### Day 3 (Dec 5–6): preprocessing and augmentation
+- [ ] `data/dataset.py`: decode, resample, crop/pad, optional trim. Tests check output shape `[64000]` and that eval mode is deterministic.
+- [ ] `features/frontends.py`: logspec, mel and lfcc, with shape tests.
+- [ ] `data/augment.py`: gain, noise, rawboost_lite, SpecAugment. Figure showing the waveform and spectrogram before and after each one.
+- [ ] Smoke run: E01 on 2 % of train for 1 epoch. This proves the pipeline end to end and gives the epoch-time estimate.
+
+### Day 4 (Dec 6–7): proposal
+The proposal content comes from `PROJECT_SPEC.md` + `DATA.md` + the EDA figures. The humans write it; Claude Code supplies figures and tables only.
+- Title, members, introduction, literature review (≥ 3 papers, each with its limitation)
+- Problem statement and gap, motivation, objectives
+- Proposed approach and candidate architectures (M0–M4)
+- Dataset: source, size, classes, distribution, EDA, preprocessing, imbalance handling, splits, augmentation
+- Expected outcomes
+
+## Phase 2 — due 2026-12-21
+
+| Dates | Work |
+|---|---|
+| Dec 8–9 | `models/` (M0–M3), `train.py`, `evaluate.py`, `metrics.py` with an EER unit test. Run ★E01–E03. |
+| Dec 10–11 | ★E05, E13, E14 (architectures); E06–E08 (regularisation); E09 (silence). |
+| Dec 12–13 | ★E10–E12 (optimisation sweeps on the subset if needed); E15; E16 Optuna overnight. |
+| Dec 14–15 | ★E17–E19 augmentation; `ssl_extract.py` + ★E20. |
+| Dec 16 | FINAL config, 3 seeds; `make_results_table.py`; every figure in EXPERIMENTS.md "Analyses". |
+| Dec 17–18 | `api/` + tests + Dockerfile; deploy to HF Spaces; record testing evidence (pytest output, curl examples, screenshots). |
+| Dec 19–20 | Report: architecture description, results, comparisons, over/underfitting, strengths and limitations, deployment instructions. README. Slides and demo script. |
+| Dec 21 | Buffer and submission. |
+
+## Definition of done (Phase 2)
+- `pytest -q` passes.
+- `reports/results/summary.md` holds every run, generated from files.
+- Every rubric checklist item in PROJECT_SPEC.md §7 is ticked with an artifact path.
+- The API responds at a public or local URL; the README has exact run instructions.
+- The repo builds from a fresh clone, given the dataset paths in the config.

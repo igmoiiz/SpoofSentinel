@@ -1,0 +1,87 @@
+# Base config. Experiment files override only what they change.
+exp_id: base
+seed: 42
+
+paths:
+  asv19_root: data/raw/LA                    # VERIFY after unzip (symlink to HDD)
+  asv19_protocols: data/raw/LA/ASVspoof2019_LA_cm_protocols
+  itw_root: data/raw/release_in_the_wild     # VERIFY after unzip
+  itw_meta: data/raw/release_in_the_wild/meta.csv
+  manifests: data/processed/manifests
+  cache: cache
+  runs: runs
+  reports: reports
+
+data:
+  sample_rate: 16000
+  max_len: 64000            # 4.0 s
+  train_crop: random        # random | start
+  eval_crop: start
+  pad_mode: repeat          # repeat | zero
+  train_subset_frac: 1.0    # <1.0 for sweeps / smoke tests (stratified by attack)
+  num_workers: 6
+  pin_memory: true
+
+preprocess:
+  trim_silence: false       # E09 sets true
+  top_db: 40
+  peak_normalize: false
+
+frontend:
+  name: logspec             # logspec | mel | lfcc | cqt | raw
+  n_fft: 512
+  win_length: 400
+  hop_length: 160
+  n_mels: 80
+  n_lfcc: 20                # + delta + delta-delta = 60
+  cqt_bins: 84
+  log_eps: 1.0e-6
+  instance_cmvn: true
+
+augment:
+  enabled: false
+  gain:      {p: 0.5, db: 6}
+  noise:     {p: 0.5, snr_min: 10, snr_max: 40}
+  rawboost:  {p: 0.0}
+  codec:     {p: 0.0}
+  specaugment: {p: 0.0, freq_masks: 2, freq_width: 20, time_masks: 2, time_width: 40}
+
+model:
+  name: simple_cnn          # simple_cnn | lcnn | resnet18 | rawnet_lite | ssl_head
+  batchnorm: true
+  dropout: 0.3
+  channels: [16, 32, 64, 128]
+
+loss:
+  name: ce
+  class_weights: auto       # auto | none
+sampler: none               # none | balanced
+
+optim:
+  name: adam                # adam | adamw | sgd
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  momentum: 0.9
+  betas: [0.9, 0.999]
+
+sched:
+  name: cosine
+  warmup_epochs: 1
+
+train:
+  batch_size: 32
+  max_epochs: 30
+  early_stop_patience: 6
+  grad_clip: 5.0
+  amp: false
+  eval_every: 1
+
+eval:
+  splits: [dev, eval, itw]
+  batch_size: 64
+  threshold_source: dev_eer
+
+ssl:
+  model_id: microsoft/wavlm-base   # fallback: facebook/wav2vec2-base
+  pooling: mean_std
+  head_hidden: 256
