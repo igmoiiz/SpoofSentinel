@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spoofsentinel"
+version = "0.1.0"
+description = "Generalizable audio deepfake detection against unseen synthesis attacks (CS455)"
+requires-python = ">=3.11,<3.12"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["torch: needs torch/torchaudio installed"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
