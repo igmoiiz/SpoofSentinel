@@ -13,10 +13,10 @@ Optional, only if time remains: ASVspoof 2021 LA/DF eval (official links on asvs
 
 ## 2. On-disk layout
 
-Raw data lives on the HDD and is symlinked into the repo:
+Raw data is downloaded into `dataset/` at the project root and unzipped in place:
 
 ```
-data/raw/
+dataset/                                  # project root, gitignored, read-only
 ├── LA/                                   # unzipped LA.zip (read-only)
 │   ├── ASVspoof2019_LA_train/flac/*.flac
 │   ├── ASVspoof2019_LA_dev/flac/*.flac
@@ -97,7 +97,7 @@ Notes for the report:
 
 1. Decode with `soundfile` → float32 mono. If stereo, average channels.
 2. Resample to **16 kHz** if needed (`torchaudio.functional.resample`).
-3. Optional silence trim (`preprocess.trim_silence`, energy-based, `top_db`). Default **off**; E09 turns it on.
+3. Optional silence trim (`preprocess.trim_silence.train` / `.test`, energy-based, `top_db`), applied before crop/pad. Default **off** for both; E09a turns on both, E09b turns on `test` only (evaluation of an existing checkpoint).
 4. Fixed length **L = 64,000 samples (4.0 s)**:
    - train: random crop if longer; **repeat-pad** if shorter;
    - dev/eval/itw: deterministic crop from start; repeat-pad if shorter.
@@ -110,17 +110,31 @@ Notes for the report:
 | `logspec` | STFT n_fft 512, win 400 (25 ms), hop 160 (10 ms), Hann; log(|X|² + 1e-6) | [B,1,257,401] |
 | `mel` | as above + 80 mel bins, log | [B,1,80,401] |
 | `lfcc` | torchaudio `LFCC`, 60 coeffs (20 static + Δ + ΔΔ), linear filterbank | [B,1,60,401] |
-| `cqt` | via `nnAudio` CQT, 84 bins, hop 160 — **optional dependency**, add only for E04 | [B,1,84,T] |
+| `cqt` | via `nnAudio` CQT, 84 bins, hop 160 — **not implemented** (E04 dropped, D-13); listed for future work | [B,1,84,T] |
 | `raw` | waveform passthrough | [B,64000] |
 
 7. Normalisation: per-utterance mean/variance normalisation over time per frequency bin (instance CMVN). Rationale: no train-set statistics leak into test sets.
+
+### 6.1 Waveform cache (`scripts/cache_waveforms.py`, `data.source: wave_cache`)
+
+The CPU (4 cores) cannot decode FLAC fast enough to keep the GPU busy, and eval (~71k files) + itw (~32k) are re-scored for every run. So steps 1–2 above (decode → mono → 16 kHz) are run **once** per split and stored:
+
+- `cache/wave/<split>.int16.npy` — all utterances concatenated, int16, opened with `np.load(mmap_mode="r")`.
+- `cache/wave/<split>.index.csv` — `utt_id, offset, length` in manifest order.
+- `cache/wave/<split>.meta.json` — manifest hash, sample rate, total samples, build time. The Dataset refuses to load a cache whose manifest hash does not match.
+
+Everything after step 2 (trim, crop/pad, augmentation, front-end) still runs on the fly, so E09a/E09b and random crops work unchanged. Full-length audio is stored (not 4 s crops), so the cache is valid for every experiment.
+
+- int16 quantisation is lossless for the 16-bit FLAC sources; ITW WAVs are converted after resampling (**VERIFY** ITW bit depth; record the max abs error vs float decode in DECISIONS.md).
+- Expected size is a few GB per split on the SSD; `cache_waveforms.py` logs the exact size (**VERIFY**).
+- A test checks that a cached utterance equals the on-the-fly decode (`data.source: raw_audio`) to within int16 rounding. The API always decodes raw audio with the same steps 1–2, so training/API preprocessing stays identical.
 
 ## 7. Class imbalance
 
 ASVspoof 2019 LA is strongly spoof-heavy (exact ratio computed in EDA). Options, selected by config:
 - `loss.class_weights: auto` — inverse-frequency weights from the train manifest (default);
 - `sampler: balanced` — `WeightedRandomSampler` producing ~50/50 batches;
-- ablation E15 compares none / weights / sampler.
+- ablation E15 compares the balanced sampler against class weights (the default; reused from the Stage D subset baseline).
 
 ## 8. Augmentation (`data/augment.py`, train split only, config-switchable)
 
@@ -130,7 +144,7 @@ Waveform-level (CPU, in Dataset):
 | `gain` | random gain | ±6 dB |
 | `noise` | additive white/pink noise at random SNR | SNR 10–40 dB |
 | `rawboost_lite` | simplified RawBoost: random FIR band filtering + impulsive noise + stationary coloured noise (re-implemented, not copied) | per-config |
-| `codec` | MP3/OGG re-encode via ffmpeg at random bitrate — **optional, slow**; pre-generate a cached augmented copy for 30 % of train if used | 32–128 kbps |
+| `codec` | MP3/OGG re-encode via ffmpeg at random bitrate — **not implemented** (E19b dropped for compute, D-13); future work | 32–128 kbps |
 | `speed` | NOT used — changes synthesis artefacts' spectral position; document why |
 
 Spectrogram-level (GPU, in model forward, train mode only):

@@ -3,7 +3,8 @@
 ## Phase 1 — due 2026-12-07 (proposal PDF)
 
 ### Day 1 (Dec 3–4): environment and data
-- [ ] Create the repo skeleton exactly as in CLAUDE.md §4; `git init`; `.gitignore`.
+- [ ] Recreate `.venv` with **Python 3.11** (the current one is 3.14); install torch from the cu126 index; confirm `sm_61` in the arch list; `pip freeze > requirements.lock.txt`; log the outcome in DECISIONS.md.
+- [ ] Create the repo skeleton exactly as in CLAUDE.md §4; first commit.
 - [ ] `scripts/verify_env.py`: Python, torch version, CUDA availability, `sm_61` in the arch list, soundfile/libsndfile version, free disk space on the data paths. Fail with a clear message.
 - [ ] Start the downloads in the background immediately: `LA.zip` (HDD), `release_in_the_wild.zip`. They are large and are the critical path.
 - [ ] `config.py` + `configs/base.yaml` loading and merging, with a test.
@@ -15,9 +16,10 @@
 
 ### Day 3 (Dec 5–6): preprocessing and augmentation
 - [ ] `data/dataset.py`: decode, resample, crop/pad, optional trim. Tests check output shape `[64000]` and that eval mode is deterministic.
+- [ ] `scripts/cache_waveforms.py` (DATA.md §6.1): start it for train/dev as soon as the manifests exist; eval/itw can build overnight. Test: cache == on-the-fly decode.
 - [ ] `features/frontends.py`: logspec, mel and lfcc, with shape tests.
 - [ ] `data/augment.py`: gain, noise, rawboost_lite, SpecAugment. Figure showing the waveform and spectrogram before and after each one.
-- [ ] Smoke run: E01 on 2 % of train for 1 epoch. This proves the pipeline end to end and gives the epoch-time estimate.
+- [ ] Smoke run: E01 on 2 % of train for 1 epoch. This proves the pipeline end to end and gives the epoch-time estimate. **Not needed for the proposal** — if Day 3 slips, move it to Dec 8 and protect Day 4.
 
 ### Day 4 (Dec 6–7): proposal
 The proposal content comes from `PROJECT_SPEC.md` + `DATA.md` + the EDA figures. The humans write it; Claude Code supplies figures and tables only.
@@ -32,8 +34,8 @@ The proposal content comes from `PROJECT_SPEC.md` + `DATA.md` + the EDA figures.
 | Dates | Work |
 |---|---|
 | Dec 8–9 | `models/` (M0–M3), `train.py`, `evaluate.py`, `metrics.py` with an EER unit test. Run ★E01–E03. |
-| Dec 10–11 | ★E05, E13, E14 (architectures); E06–E08 (regularisation); E09 (silence). |
-| Dec 12–13 | ★E10–E12 (optimisation sweeps on the subset if needed); E15; E16 Optuna overnight. |
+| Dec 10–11 | ★E05, E13, E14 (architectures); E06, E07a/b, E08a/b (regularisation); E09a (silence, retrained) + E09b (eval-only on E01). |
+| Dec 12–13 | ★E10–E12 sweeps on the 50 % subset; E15; E16 Optuna (8 trials, 10 %) overnight if a slot is free. |
 | Dec 14–15 | ★E17–E19 augmentation; `ssl_extract.py` + ★E20. |
 | Dec 16 | FINAL config, 3 seeds; `make_results_table.py`; every figure in EXPERIMENTS.md "Analyses". |
 | Dec 17–18 | `api/` + tests + Dockerfile; deploy to HF Spaces; record testing evidence (pytest output, curl examples, screenshots). |

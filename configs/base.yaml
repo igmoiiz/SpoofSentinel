@@ -3,10 +3,10 @@ exp_id: base
 seed: 42
 
 paths:
-  asv19_root: data/raw/LA                    # VERIFY after unzip (symlink to HDD)
-  asv19_protocols: data/raw/LA/ASVspoof2019_LA_cm_protocols
-  itw_root: data/raw/release_in_the_wild     # VERIFY after unzip
-  itw_meta: data/raw/release_in_the_wild/meta.csv
+  asv19_root: dataset/LA                     # VERIFY after unzip
+  asv19_protocols: dataset/LA/ASVspoof2019_LA_cm_protocols
+  itw_root: dataset/release_in_the_wild      # VERIFY after unzip
+  itw_meta: dataset/release_in_the_wild/meta.csv
   manifests: data/processed/manifests
   cache: cache
   runs: runs
@@ -18,12 +18,16 @@ data:
   train_crop: random        # random | start
   eval_crop: start
   pad_mode: repeat          # repeat | zero
-  train_subset_frac: 1.0    # <1.0 for sweeps / smoke tests (stratified by attack)
+  train_subset_frac: 1.0    # <1.0 for sweeps / smoke tests (stratified by attack); Stage D uses 0.5
+  source: wave_cache        # wave_cache | raw_audio | ssl_cache  (raw_audio = decode on the fly)
+  wave_cache: cache/wave    # int16 memmap per split, built by scripts/cache_waveforms.py (DATA.md §6.1)
   num_workers: 6
   pin_memory: true
 
 preprocess:
-  trim_silence: false       # E09 sets true
+  trim_silence:             # energy-based trim; applied before crop/pad
+    train: false            # E09a sets true
+    test: false             # E09a and E09b set true (dev/eval/itw scoring)
   top_db: 40
   peak_normalize: false
 
@@ -71,7 +75,7 @@ sched:
 train:
   batch_size: 32
   max_epochs: 30
-  early_stop_patience: 6
+  early_stop_patience: 6    # null = early stopping off (E07a trains all max_epochs for the over/underfitting curves)
   grad_clip: 5.0
   amp: false
   eval_every: 1

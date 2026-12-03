@@ -1,0 +1,6 @@
+# E09b — EVALUATION-ONLY override. No training.
+# Re-scores the trained E01 checkpoint with silence trimmed at test time only:
+#   python -m spoofsentinel.evaluate --run runs/<E01 run> --override configs/experiments/E09b.yaml
+# The dev threshold is recomputed on trimmed dev, then frozen for eval/itw as usual.
+exp_id: E09b
+preprocess: {trim_silence: {test: true}}

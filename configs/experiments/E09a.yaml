@@ -1,0 +1,6 @@
+# E09a — silence trimming ON in train and test (retrained). Parent: E01 (swap in F* if E01 is not F*).
+exp_id: E09a
+frontend: {name: logspec}
+model: {name: simple_cnn, batchnorm: true, dropout: 0.3}
+preprocess: {trim_silence: {train: true, test: true}}
+augment: {enabled: false}
