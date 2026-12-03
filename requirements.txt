@@ -1,5 +1,10 @@
+# Human-readable dependency list. Exact versions live in requirements.lock.txt (pip freeze, committed).
+# Reproduce an environment:  pip install -r requirements.lock.txt  (Python 3.11)
+# After adding/upgrading a package:  pip freeze > requirements.lock.txt  and log why in docs/DECISIONS.md.
+#
 # Install torch/torchaudio FIRST from the PyTorch index with a CUDA build that supports sm_61 (GTX 1070).
-# Example (VERIFY current availability): pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu126
+# cu126 is the expected choice; newer cu128+ builds dropped Pascal (VERIFY with torch.cuda.get_arch_list()):
+#   pip install torch torchaudio torchvision --index-url https://download.pytorch.org/whl/cu126
 torch
 torchaudio
 torchvision          # resnet18 definition only
@@ -19,6 +24,5 @@ python-multipart
 pytest
 httpx                # FastAPI TestClient
 # Optional, add only when the experiment needs it (log in DECISIONS.md):
-# nnAudio            # E04 CQT
-# transformers       # E20/E21 SSL
-# optuna             # E16
+# transformers       # E20 SSL feature extraction
+# optuna             # E16 (optional)

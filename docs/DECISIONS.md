@@ -16,9 +16,19 @@ Format: `D-NN | date | decision | why | alternatives rejected`. Claude Code appe
 | D-10 | 2026-12-03 | FastAPI + Docker; HuggingFace Spaces as host | Matches the brief's suggested stack; free CPU hosting; Docker is reproducible | Streamlit only (weaker "REST API" evidence); Flask |
 | D-11 | 2026-12-03 | Inverse-frequency class weights by default | Simple; no data duplication; sampler compared in E15 | Oversampling as the default |
 | D-12 | 2026-12-03 | Silence-trimming control experiment (E09) | Literature reports a silence shortcut in ASVspoof 2019 (**VERIFY** the reference) | Ignoring it |
+| D-13 | 2026-12-03 | Cut the run plan to ≈ 23.5 GPU slots: drop E04 (CQT), E12b, E19b (codec), E21 (wav2vec2); Stage D sweeps on a 50 % subset with their own subset baseline; E15 → 1 new run; E16 → 8 trials on 10 % (optional) | Original plan was ~37 runs + 15–20 Optuna trials for ~28 slots (2/night, Dec 8–21) | Keeping everything and hoping; dropping the eval/itw scoring per run |
+| D-14 | 2026-12-03 | Decode audio once into an int16 memmap waveform cache (`cache/wave/`, DATA.md §6.1); trim/crop/aug/front-end stay on the fly | 4-core CPU cannot decode FLAC fast enough; eval+itw (~100k files) are re-scored every run. Full-length storage keeps the cache valid for all experiments | Caching 4 s crops (breaks random crop/trim); caching spectrograms (rejected in D-05) |
+| D-15 | 2026-12-03 | `requirements.lock.txt` (pip freeze, committed) + `pip_freeze.txt` in every run dir; Python 3.11 venv | `requirements.txt` was unpinned, contradicting CLAUDE.md rule 3; the existing venv was Python 3.14 | Pinning by hand in requirements.txt; conda env file |
+| D-16 | 2026-12-03 | Split E09 into E09a (trim train+test, retrained) and E09b (trim test only on the E01 checkpoint, eval-only); `preprocess.trim_silence` becomes `{train, test}` | Eval uses a deterministic start-crop, so leading silence fills part of every 4 s eval window; E09b isolates whether a trained model *uses* silence, at near-zero cost | Single E09 (confounds "retrained without cue" with "relies on cue") |
+| D-17 | 2026-12-03 | Pre-registered selection/tie-break rule: lowest dev EER; within 0.2 pp → lower dev CE loss; then cheaper model (EXPERIMENTS.md) | Dev contains only seen attacks, so dev EERs may be nearly tied; fixing the rule before results prevents eval/itw from influencing the choice | Choosing by eyeballing all splits (test leakage) |
+| D-18 | 2026-12-03 | API reads `PORT` (default 8000); Dockerfile sets `PORT=7860`; `scripts/export_model.py` added to the layout; E20 uses `data.source: ssl_cache`, `frontend: none` | Removes the 8000/7860 and E20 `frontend: raw` inconsistencies; export script was referenced but not in the layout | Hardcoding one port; leaving E20 implicit |
+| D-19 | 2026-12-03 | Raw data lives in `dataset/` at the project root (gitignored, read-only), not `data/raw/` | Downloads go there directly (Free Download Manager); avoids a second 16 GB copy | Moving/symlinking into `data/raw/` |
 
 ## Pending verifications (resolve and log as new D-entries)
+- [ ] Python 3.11 venv recreated; `requirements.lock.txt` generated
 - [ ] PyTorch wheel supports `sm_61` on the GTX 1070
+- [ ] Waveform cache: exact size per split; int16 round-trip error (ITW bit depth)
+- [x] Download links checked 2026-12-03: Zenodo `LA.zip` 7,640,952,520 B (record 6906306, same file on Edinburgh DataShare); HF `release_in_the_wild.zip` 8,161,489,023 B
 - [ ] Exact LA.zip folder and protocol names; protocol column order
 - [ ] ITW `meta.csv` column names, label strings, sample rate
 - [ ] ITW licence (Apache 2.0 vs CC-BY-SA-4.0)

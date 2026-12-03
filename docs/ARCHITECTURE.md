@@ -93,7 +93,8 @@ Per epoch, logged to `runs/<run_id>/log.csv` and TensorBoard:
 Saved to `runs/<run_id>/`:
 - `best.pt` (lowest dev EER) and `last.pt`
 - `config.resolved.yaml`
-- `git_hash.txt`
+- `git_hash.txt` (plus a `-dirty` flag if the working tree had uncommitted changes)
+- `pip_freeze.txt` (exact package versions of the environment that produced the run)
 - `dev_threshold.json`
 - `params.json` (parameter count, model size in MB)
 
@@ -129,7 +130,7 @@ Metrics, all computed from the score files:
 
 - **Framework**: FastAPI + Uvicorn. CPU inference by default; the GPU is used if available.
 - **Model packaging**:
-  - `api/model/` contains `best.pt`, `config.resolved.yaml` and `dev_threshold.json`, copied from the chosen run by `scripts/export_model.py`.
+  - `api/model/` contains `best.pt`, `config.resolved.yaml`, `dev_threshold.json` and `metrics.json`, copied from the chosen run by `scripts/export_model.py --run runs/<run_id>` (it also writes `api/model/model_card.json` with run id, git hash and EERs for `/model-info`).
   - The model is loaded once at startup.
 
 ### Endpoints
@@ -151,7 +152,8 @@ Metrics, all computed from the score files:
 - Run the batch through the model; the result is the mean of the window P(spoof) values.
 
 ### Containerisation and hosting
-- `api/Dockerfile`: `python:3.11-slim`, CPU torch wheel, `libsndfile1`, non-root user, port 7860 (the HuggingFace Spaces convention).
+- **Port**: the app listens on the `PORT` environment variable, default **8000** (local `uvicorn` and tests). The Dockerfile sets `ENV PORT=7860` (the HuggingFace Spaces convention) and starts `uvicorn api.main:app --host 0.0.0.0 --port ${PORT}`. Locally: `docker run -p 8000:7860 ...`.
+- `api/Dockerfile`: `python:3.11-slim`, CPU torch wheel, `libsndfile1`, non-root user, pinned versions from `requirements.lock.txt`.
 - **Target**: a HuggingFace Space with the Docker SDK. Fallback: run locally with `docker run`.
 - The brief accepts local deployment, but saving a model file alone does not count.
 

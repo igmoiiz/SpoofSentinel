@@ -25,9 +25,9 @@ Deadlines (hard):
 
 ## 3. Non-negotiable rules
 
-1. **Never modify raw data.** `data/raw/` is read-only. All derived artifacts go to `data/processed/` or `cache/`.
+1. **Never modify raw data.** `dataset/` (downloaded zips + their unzipped contents) is read-only. All derived artifacts go to `data/processed/` or `cache/`.
 2. **Never hardcode dataset statistics** (class counts, durations, attack lists). Compute them from protocol/metadata files and write them to `reports/eda/`.
-3. **Every run is reproducible**: fixed seeds (`torch`, `numpy`, `random`), full resolved config + git commit hash saved next to each checkpoint in `runs/<run_id>/`.
+3. **Every run is reproducible**: fixed seeds (`torch`, `numpy`, `random`), full resolved config + git commit hash + `pip freeze` saved next to each checkpoint in `runs/<run_id>/`. Exact package versions are pinned in `requirements.lock.txt`.
 4. **Config-driven**: no magic numbers in code. Everything tunable lives in `configs/*.yaml`, merged over `configs/base.yaml`.
 5. **Model selection uses the dev set only.** The eval set (unseen attacks) and In-the-Wild are **test-only** — never used for early stopping, threshold tuning, or hyperparameter choice. Violating this invalidates the project.
 6. **Decision threshold** for accuracy/precision/recall/F1/confusion matrix is the EER threshold computed on **dev**, then frozen and applied to eval and In-the-Wild.
@@ -38,19 +38,22 @@ Deadlines (hard):
 
 ## 4. Repository layout (create exactly this)
 
+`spoofsentinel/` below **is the repository root** (this folder) — do not create a nested `spoofsentinel/` directory. The only nested package is `src/spoofsentinel/`.
+
 ```
-spoofsentinel/
+spoofsentinel/                  # = repo root
 ├── CLAUDE.md
 ├── README.md
-├── requirements.txt
+├── requirements.txt            # readable dependency list
+├── requirements.lock.txt       # pip freeze, exact versions (committed)
 ├── .gitignore
 ├── configs/
 │   ├── base.yaml
 │   └── experiments/            # one yaml per experiment ID (E01.yaml ...)
 ├── data/
-│   ├── raw/                    # ASVspoof2019 LA, In-the-Wild (gitignored)
 │   └── processed/              # manifests (csv), stats (gitignored except manifests)
-├── cache/                      # SSL pooled features etc. (gitignored)
+├── dataset/                    # raw downloads + unzipped LA/ and release_in_the_wild/ (gitignored, read-only)
+├── cache/                      # wave/ int16 waveform memmaps, ssl/ pooled features (gitignored)
 ├── src/spoofsentinel/
 │   ├── __init__.py
 │   ├── config.py               # yaml load + merge + dataclass
@@ -77,9 +80,11 @@ spoofsentinel/
 ├── scripts/
 │   ├── verify_env.py
 │   ├── build_manifests.py
+│   ├── cache_waveforms.py      # decode once → cache/wave/<split>.int16.npy (DATA.md §6.1)
 │   ├── run_eda.py
 │   ├── run_experiment.sh
-│   └── make_results_table.py
+│   ├── make_results_table.py
+│   └── export_model.py         # copy chosen run → api/model/ + model_card.json
 ├── notebooks/
 │   └── 01_eda.ipynb            # thin wrapper over run_eda outputs, for the proposal
 ├── api/
@@ -108,11 +113,14 @@ spoofsentinel/
 python scripts/verify_env.py                         # GPU/arch/libs check
 python scripts/build_manifests.py --cfg configs/base.yaml
 python scripts/run_eda.py --cfg configs/base.yaml    # writes reports/eda/*
+python scripts/cache_waveforms.py --cfg configs/base.yaml --splits train dev eval itw
 python -m spoofsentinel.train --cfg configs/experiments/E01.yaml
 python -m spoofsentinel.evaluate --run runs/<run_id> --splits dev eval itw
+python -m spoofsentinel.evaluate --run runs/<E01_run_id> --override configs/experiments/E09b.yaml   # eval-only ablation
 python scripts/make_results_table.py                 # reports/results/summary.csv + .md
 python -m spoofsentinel.ssl_extract --cfg configs/experiments/E20.yaml
-uvicorn api.main:app --host 0.0.0.0 --port 8000
+python scripts/export_model.py --run runs/<run_id>   # → api/model/
+uvicorn api.main:app --host 0.0.0.0 --port 8000      # Docker uses PORT=7860
 pytest -q
 ```
 

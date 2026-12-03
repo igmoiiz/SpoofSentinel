@@ -1,4 +1,4 @@
-data/raw/
+dataset/
 data/processed/*
 !data/processed/manifests/
 cache/

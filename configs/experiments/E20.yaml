@@ -1,6 +1,9 @@
 # E20 — frozen WavLM-base pooled features + trainable head (comparison row only)
+# Reads cached [13, 1536] pooled features from cache/ssl/<split>.npy (built by spoofsentinel.ssl_extract);
+# no waveform front-end runs at training time, so waveform augmentation does not apply.
 exp_id: E20
-frontend: {name: raw}
+data: {source: ssl_cache}
+frontend: {name: none}
 model: {name: ssl_head, dropout: 0.3}
 ssl: {model_id: microsoft/wavlm-base, pooling: mean_std, head_hidden: 256}
 optim: {name: adamw, lr: 1.0e-3, weight_decay: 1.0e-4}
