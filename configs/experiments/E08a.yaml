@@ -1,0 +1,6 @@
+# E08a — Stage C: E01 with weight decay 0 (plain Adam)
+exp_id: E08a
+frontend: {name: logspec}
+model: {name: simple_cnn, batchnorm: true, dropout: 0.3}
+augment: {enabled: false}
+optim: {weight_decay: 0.0}

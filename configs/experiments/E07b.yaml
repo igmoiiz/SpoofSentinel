@@ -1,0 +1,5 @@
+# E07b — Stage C: E01 with dropout 0.5
+exp_id: E07b
+frontend: {name: logspec}
+model: {name: simple_cnn, batchnorm: true, dropout: 0.5}
+augment: {enabled: false}

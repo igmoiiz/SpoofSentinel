@@ -1,0 +1,6 @@
+# E07a — Stage C: E01 with dropout 0 and early stopping off (full 30 epochs, over/underfitting curves)
+exp_id: E07a
+frontend: {name: logspec}
+model: {name: simple_cnn, batchnorm: true, dropout: 0.0}
+augment: {enabled: false}
+train: {early_stop_patience: null}
