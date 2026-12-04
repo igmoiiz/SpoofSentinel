@@ -32,7 +32,7 @@ def main() -> None:
         out[split] = M.add_audio_info(df, cfg.data.info_workers)
     out = M.mark_seen(out)
     report = M.validate(out, cfg.data.sample_rate)
-    M.write_manifests(out, cfg.paths.manifests)
+    M.write_manifests(out, cfg.paths.manifests, cfg._meta.project_root)
 
     eda = Path(cfg.paths.reports) / "eda"
     eda.mkdir(parents=True, exist_ok=True)

@@ -170,13 +170,19 @@ def stratified_subset(df: pd.DataFrame, frac: float, seed: int) -> pd.DataFrame:
     return pd.concat(parts).sort_index()
 
 
-def write_manifests(manifests: dict[str, pd.DataFrame], out_dir: str | Path) -> None:
+def write_manifests(manifests: dict[str, pd.DataFrame], out_dir: str | Path, root: str | Path) -> None:
+    """Write one CSV per split; audio paths are stored relative to the project root."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     for split, df in manifests.items():
-        df[COLUMNS].to_csv(out / f"{split}.csv", index=False)
+        df = df[COLUMNS].copy()
+        df["path"] = [Path(p).relative_to(root).as_posix() for p in df["path"]]
+        df.to_csv(out / f"{split}.csv", index=False)
         log.info("wrote %s (%d rows)", out / f"{split}.csv", len(df))
 
 
-def load_manifest(manifest_dir: str | Path, split: str) -> pd.DataFrame:
-    return pd.read_csv(Path(manifest_dir) / f"{split}.csv", dtype={"utt_id": str, "speaker": str})
+def load_manifest(manifest_dir: str | Path, split: str, root: str | Path) -> pd.DataFrame:
+    """Read a split's CSV and turn its relative audio paths back into absolute ones."""
+    df = pd.read_csv(Path(manifest_dir) / f"{split}.csv", dtype={"utt_id": str, "speaker": str})
+    df["path"] = [str(Path(root) / p) for p in df["path"]]
+    return df

@@ -71,11 +71,6 @@ def find_base(path: Path) -> Path:
     raise FileNotFoundError(f"no {BASE_NAME} found above {path}")
 
 
-def project_root(cfg_path: Path) -> Path:
-    """Repo root = parent of the configs/ directory holding base.yaml."""
-    return find_base(cfg_path.resolve()).parent.parent
-
-
 def load_config(path: str | Path, overrides: Iterable[str | Path] = ()) -> Cfg:
     """Load base.yaml, merge the given file over it, then each override in order.
 

@@ -4,9 +4,9 @@ seed: 42
 deterministic: false        # true = cudnn.deterministic (slower); seeds are always fixed
 
 paths:
-  asv19_root: dataset/LA                     # VERIFY after unzip
+  asv19_root: dataset/LA
   asv19_protocols: dataset/LA/ASVspoof2019_LA_cm_protocols
-  asv19_protocol_files:                      # VERIFY names after unzip
+  asv19_protocol_files:
     train: ASVspoof2019.LA.cm.train.trn.txt
     dev: ASVspoof2019.LA.cm.dev.trl.txt
     eval: ASVspoof2019.LA.cm.eval.trl.txt
@@ -15,9 +15,9 @@ paths:
     dev: ASVspoof2019_LA_dev/flac
     eval: ASVspoof2019_LA_eval/flac
   asv19_audio_ext: .flac
-  itw_root: dataset/release_in_the_wild      # VERIFY after unzip
+  itw_root: dataset/release_in_the_wild
   itw_meta: dataset/release_in_the_wild/meta.csv
-  itw_columns: {file: file, speaker: speaker, label: label}   # VERIFY against meta.csv header
+  itw_columns: {file: file, speaker: speaker, label: label}  # verified D-21
   manifests: data/processed/manifests
   cache: cache
   runs: runs

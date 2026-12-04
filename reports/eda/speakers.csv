@@ -1,0 +1,5 @@
+split,speakers,utts_per_speaker_min,utts_per_speaker_median,utts_per_speaker_max
+train,20,1243,1243.0,1308
+dev,20,77,1057.0,2638
+eval,67,95,1004.0,1784
+itw,54,14,212.5,3636

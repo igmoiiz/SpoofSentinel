@@ -1,0 +1,49 @@
+{
+  "splits": {
+    "train": {
+      "n": 25380,
+      "n_bonafide": 2580,
+      "n_spoof": 22800,
+      "sample_rates": {
+        "16000": 25380
+      },
+      "n_not_target_sr": 0,
+      "n_zero_length": 0
+    },
+    "dev": {
+      "n": 24844,
+      "n_bonafide": 2548,
+      "n_spoof": 22296,
+      "sample_rates": {
+        "16000": 24844
+      },
+      "n_not_target_sr": 0,
+      "n_zero_length": 0
+    },
+    "eval": {
+      "n": 71237,
+      "n_bonafide": 7355,
+      "n_spoof": 63882,
+      "sample_rates": {
+        "16000": 71237
+      },
+      "n_not_target_sr": 0,
+      "n_zero_length": 0
+    },
+    "itw": {
+      "n": 31779,
+      "n_bonafide": 19963,
+      "n_spoof": 11816,
+      "sample_rates": {
+        "16000": 31779
+      },
+      "n_not_target_sr": 0,
+      "n_zero_length": 0
+    }
+  },
+  "speaker_overlap": {
+    "train-dev": 0,
+    "train-eval": 0,
+    "dev-eval": 0
+  }
+}

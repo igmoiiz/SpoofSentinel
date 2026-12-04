@@ -44,7 +44,7 @@ def main() -> None:
     workers = args.workers or cfg.data.num_workers
 
     for split in args.splits:
-        df = load_manifest(cfg.paths.manifests, split)
+        df = load_manifest(cfg.paths.manifests, split, cfg._meta.project_root)
         fn = partial(decode_int16, target_sr=sr)
         with Pool(workers) as pool:
             waves = pool.imap(fn, df["path"].tolist(), chunksize=32)  # ordered

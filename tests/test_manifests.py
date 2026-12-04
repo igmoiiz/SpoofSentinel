@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -70,7 +72,10 @@ def test_stratified_subset_keeps_every_attack():
 
 def test_write_and_load_roundtrip(fake_project, tmp_path):
     _, out = build_all(fake_project)
-    M.write_manifests(out, tmp_path / "m")
-    back = M.load_manifest(tmp_path / "m", "train")
+    M.write_manifests(out, tmp_path / "m", fake_project)
+    raw = pd.read_csv(tmp_path / "m" / "train.csv")
+    assert not any(Path(p).is_absolute() for p in raw["path"])  # portable on disk
+    back = M.load_manifest(tmp_path / "m", "train", fake_project)
     assert list(back.columns) == M.COLUMNS
     assert back["utt_id"].tolist() == out["train"]["utt_id"].tolist()
+    assert back["path"].tolist() == out["train"]["path"].tolist()
