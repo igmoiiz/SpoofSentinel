@@ -1,0 +1,5 @@
+# E13 — Stage B: ResNet18-1ch (from scratch) on F* = logspec (D-28)
+exp_id: E13
+frontend: {name: logspec}
+model: {name: resnet18, keep_maxpool: true}   # torchvision ResNet has no dropout
+augment: {enabled: false}
