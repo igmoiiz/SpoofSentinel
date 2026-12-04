@@ -121,7 +121,7 @@ The CPU (4 cores) cannot decode FLAC fast enough to keep the GPU busy, and eval 
 
 - `cache/wave/<split>.int16.bin` — all utterances concatenated, raw int16, opened with `np.memmap(mode="r")`.
 - `cache/wave/<split>.index.csv` — `utt_id, offset, length` in manifest order.
-- `cache/wave/<split>.meta.json` — manifest hash, sample rate, total samples, build time. The Dataset refuses to load a cache whose manifest hash does not match.
+- `cache/wave/<split>.meta.json` — manifest hash (provenance), sample rate, total samples, build time. The Dataset refuses a cache that lacks any requested `utt_id` or has a different sample rate; a subset of the split (`train_subset_frac`) is allowed.
 
 Everything after step 2 (trim, crop/pad, augmentation, front-end) still runs on the fly, so E09a/E09b and random crops work unchanged. Full-length audio is stored (not 4 s crops), so the cache is valid for every experiment.
 

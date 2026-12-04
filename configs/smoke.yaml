@@ -1,0 +1,6 @@
+# Smoke run override: 2 % of train, one epoch, full dev. Proves the pipeline end to end
+# and gives the epoch-time estimate (ROADMAP Day 3). Use with --override configs/smoke.yaml.
+exp_id: smoke
+data: {train_subset_frac: 0.02}
+train: {max_epochs: 1}
+sched: {warmup_epochs: 0}
