@@ -24,16 +24,18 @@ Format: `D-NN | date | decision | why | alternatives rejected`. Claude Code appe
 | D-18 | 2026-12-03 | API reads `PORT` (default 8000); Dockerfile sets `PORT=7860`; `scripts/export_model.py` added to the layout; E20 uses `data.source: ssl_cache`, `frontend: none` | Removes the 8000/7860 and E20 `frontend: raw` inconsistencies; export script was referenced but not in the layout | Hardcoding one port; leaving E20 implicit |
 | D-19 | 2026-12-03 | Raw data lives in `dataset/` at the project root (gitignored, read-only), not `data/raw/` | Downloads go there directly (Free Download Manager); avoids a second 16 GB copy | Moving/symlinking into `data/raw/` |
 | D-20 | 2026-12-03 | Resample with `scipy.signal.resample_poly` (CPU, in data/audio.py); config is a nested dict with attribute access (`Cfg`), not dataclasses; `pyproject.toml` for an editable install | One numpy-only preprocessing path shared by cache builder, Dataset, EDA and API, independent of torchaudio I/O/API churn (D-04); a dict keeps yaml overrides schema-free; `python -m spoofsentinel.*` needs the package importable | torchaudio resample; full dataclass schema; sys.path hacks |
+| D-21 | 2026-12-04 | Dataset layout verified against the unzipped files; config paths unchanged | LA: `ASVspoof2019_LA_{train,dev,eval}/flac`, protocols `ASVspoof2019.LA.cm.{train.trn,dev.trl,eval.trl}.txt` with columns SPEAKER UTT - ATTACK KEY; every protocol ID has a file (0 missing). dev/eval folders hold 142/696 extra files, all ASV enrollment utterances, which the manifests ignore. LA audio is 16 kHz mono PCM_16. ITW: `meta.csv` header `file,speaker,label`, labels `bona-fide`/`spoof`, 1:1 with the wav files on disk; audio is 16 kHz mono 32-bit float, so the int16 cache quantises by at most 1/65536 (acceptable). Eval A16/A19 reuse train's A04/A06 systems (Wang et al. 2020), so the `seen_attack` flag, which is by attack ID, marks them unseen; per-attack analysis must note this. ASV score files exist for dev/eval (min t-DCF possible). `attribution.txt` does not state a licence. | Renaming paths in config |
+| D-22 | 2026-12-04 | Keep E09a/E09b (silence ablation) as planned | EDA confirms the silence shortcut (`reports/eda/silence_summary.csv`, 1000 utts/class/split): median leading silence bonafide vs spoof is 0.73 vs 0.34 s (train) and 0.73 vs 0.03 s (eval), while In-the-Wild reverses it (0.00 vs 0.23 s). A model that learns "long leading silence = bonafide" should fail on ITW, which is what E09 tests. Manifests store audio paths relative to the repo root so the committed CSVs are portable | Dropping E09 |
 
 ## Pending verifications (resolve and log as new D-entries)
 - [ ] Python 3.11 venv recreated; `requirements.lock.txt` generated
 - [ ] PyTorch wheel supports `sm_61` on the GTX 1070
 - [ ] Waveform cache: exact size per split; int16 round-trip error (ITW bit depth)
 - [x] Download links checked 2026-12-03: Zenodo `LA.zip` 7,640,952,520 B (record 6906306, same file on Edinburgh DataShare); HF `release_in_the_wild.zip` 8,161,489,023 B
-- [ ] Exact LA.zip folder and protocol names; protocol column order
-- [ ] ITW `meta.csv` column names, label strings, sample rate
+- [x] Exact LA.zip folder and protocol names; protocol column order (D-21)
+- [x] ITW `meta.csv` column names, label strings, sample rate (D-21)
 - [ ] ITW licence (Apache 2.0 vs CC-BY-SA-4.0)
-- [ ] ASV score files present for min t-DCF
+- [x] ASV score files present for min t-DCF (D-21)
 - [ ] RawNet2 block details (Tak et al. 2021)
 - [ ] WavLM-base fits in 8 GB at 4 s, batch ≥ 8
 - [ ] "Speech is Silver, Silence is Golden" citation details

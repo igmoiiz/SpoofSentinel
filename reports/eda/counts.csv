@@ -1,0 +1,5 @@
+split,bonafide,spoof,total,spoof_to_bonafide
+train,2580,22800,25380,8.837
+dev,2548,22296,24844,8.75
+eval,7355,63882,71237,8.686
+itw,19963,11816,31779,0.592

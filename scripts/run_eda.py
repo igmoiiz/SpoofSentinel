@@ -60,6 +60,8 @@ def counts(dfs, out, dpi):
                      if s != "itw"], axis=1).fillna(0)
     fig, ax = plt.subplots(figsize=(9, 3.5))
     att.plot.bar(ax=ax, rot=0, width=0.8)
+    ax.set_ylim(top=att.values.max() * 1.2)  # headroom so the legend clears the bars
+    ax.legend(ncol=len(att.columns), loc="upper left")
     ax.set_ylabel("utterances")
     ax.set_title("Spoof utterances per attack (ASVspoof 2019 LA)")
     save(fig, out, "counts_by_attack.png", dpi)
@@ -218,7 +220,7 @@ def main() -> None:
     out = Path(cfg.paths.reports) / "eda"
     out.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update({"figure.dpi": cfg.eda.figure_dpi, "axes.grid": True, "grid.alpha": 0.3})
-    dfs = {s: load_manifest(cfg.paths.manifests, s) for s in args.splits}
+    dfs = {s: load_manifest(cfg.paths.manifests, s, cfg._meta.project_root) for s in args.splits}
     dpi = cfg.eda.figure_dpi
 
     counts(dfs, out, dpi)
