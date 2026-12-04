@@ -88,7 +88,8 @@ All from-scratch models take ~4 s audio and output 2 logits. Parameter counts ar
 Per epoch, logged to `runs/<run_id>/log.csv` and TensorBoard:
 - train loss, train accuracy
 - dev loss, dev EER, dev accuracy
-- learning rate, epoch wall time
+- learning rate, wall time of the training pass and of dev scoring (`train_s`, `dev_s`)
+- TensorBoard is not used: `log.csv` plus `plots.py` cover the curves without another dependency
 
 Saved to `runs/<run_id>/`:
 - `best.pt` (lowest dev EER) and `last.pt`

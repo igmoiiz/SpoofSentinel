@@ -34,9 +34,11 @@ def test_flac_pcm16_is_lossless(fake_project, tmp_path):
         assert np.array_equal(decode_int16(p, 16000), sf.read(p, dtype="int16")[0])
 
 
-def test_cache_rejects_other_manifest(fake_project, tmp_path):
+def test_cache_accepts_subset_rejects_unknown_utts(fake_project, tmp_path):
     cfg = load_config(fake_project / "configs" / "base.yaml")
     df = M.build_itw(cfg)
     write_cache(tmp_path, "itw", df, (np.zeros(5, np.int16) for _ in range(len(df))), 16000)
-    with pytest.raises(ValueError, match="different manifest"):
-        WaveCache(tmp_path, "itw", df.iloc[:1], 16000)
+    WaveCache(tmp_path, "itw", df.iloc[:1], 16000)  # subset (train_subset_frac) is fine
+    other = df.assign(utt_id=df.utt_id + "_x")
+    with pytest.raises(ValueError, match="not in the cache"):
+        WaveCache(tmp_path, "itw", other, 16000)

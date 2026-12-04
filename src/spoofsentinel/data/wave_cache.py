@@ -68,7 +68,7 @@ def write_cache(
 
 
 class WaveCache:
-    """Read-only access to one split's cache; refuses a cache built from a different manifest."""
+    """Read-only access to one split's cache; refuses one that lacks any of the requested utterances."""
 
     def __init__(self, cache_dir: str | Path, split: str, df: pd.DataFrame, sample_rate: int):
         paths = cache_paths(cache_dir, split)
@@ -77,12 +77,15 @@ class WaveCache:
                 f"no waveform cache for '{split}' in {cache_dir}; run scripts/cache_waveforms.py"
             )
         meta = json.loads(paths["meta"].read_text(encoding="utf-8"))
-        if meta["manifest_hash"] != manifest_hash(df):
-            raise ValueError(f"{split}: cache was built from a different manifest; rebuild it")
         if meta["sample_rate"] != sample_rate:
             raise ValueError(f"{split}: cache sr {meta['sample_rate']} != {sample_rate}")
         index = pd.read_csv(paths["index"], dtype={"utt_id": str})
         self._pos = dict(zip(index["utt_id"], zip(index["offset"], index["length"])))
+        # A subset of the split (train_subset_frac) is fine; an utterance the cache lacks is not.
+        missing = [u for u in df["utt_id"] if u not in self._pos]
+        if missing:
+            raise ValueError(f"{split}: {len(missing)} utterances not in the cache "
+                             f"(e.g. {missing[:3]}); rebuild it with scripts/cache_waveforms.py")
         self._bin_path = paths["bin"]
         self._data: np.memmap | None = None  # opened lazily (per DataLoader worker)
 

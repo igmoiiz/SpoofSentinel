@@ -182,20 +182,21 @@ def train(cfg) -> Path:
     best_eer, best_epoch, bad = float("inf"), -1, 0
     with open(run / "log.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["epoch", "train_loss", "train_acc", "dev_loss", "dev_eer", "dev_acc", "lr", "epoch_s"])
+        w.writerow(["epoch", "train_loss", "train_acc", "dev_loss", "dev_eer", "dev_acc", "lr", "train_s", "dev_s"])
         for epoch in range(1, t.max_epochs + 1):
             t0 = time.time()
             lr = opt.param_groups[0]["lr"]
             tr_loss, tr_acc = train_epoch(model, train_dl, loss_fn, opt, sched, device, t.grad_clip)
+            t1 = time.time()
             dev = score(model, dev_dl, device)
             eer, thr = compute_eer(dev["score"], dev["label"])
             dev_acc = float(((dev["score"] >= thr) == dev["label"]).mean())
-            secs = time.time() - t0
+            train_s, dev_s = t1 - t0, time.time() - t1
             w.writerow([epoch, f"{tr_loss:.5f}", f"{tr_acc:.5f}", f"{dev['loss']:.5f}",
-                        f"{eer:.5f}", f"{dev_acc:.5f}", f"{lr:.3e}", f"{secs:.1f}"])
+                        f"{eer:.5f}", f"{dev_acc:.5f}", f"{lr:.3e}", f"{train_s:.1f}", f"{dev_s:.1f}"])
             f.flush()
-            log.info("epoch %d  train_loss %.4f  dev_loss %.4f  dev_EER %.2f%%  %.0fs",
-                     epoch, tr_loss, dev["loss"], 100 * eer, secs)
+            log.info("epoch %d  train_loss %.4f  dev_loss %.4f  dev_EER %.2f%%  train %.0fs  dev %.0fs",
+                     epoch, tr_loss, dev["loss"], 100 * eer, train_s, dev_s)
 
             state = {"model": model.state_dict(), "epoch": epoch, "dev_eer": eer}
             torch.save(state, run / "last.pt")

@@ -19,7 +19,7 @@
 - [x] `scripts/cache_waveforms.py` (DATA.md §6.1): start it for train/dev as soon as the manifests exist; eval/itw can build overnight. Test: cache == on-the-fly decode.
 - [x] `features/frontends.py`: logspec, mel and lfcc, with shape tests.
 - [x] `data/augment.py`: gain, noise, rawboost_lite, SpecAugment. Figure showing the waveform and spectrogram before and after each one.
-- [ ] Smoke run: E01 on 2 % of train for 1 epoch. This proves the pipeline end to end and gives the epoch-time estimate. **Not needed for the proposal** — if Day 3 slips, move it to Dec 8 and protect Day 4.
+- [x] Smoke run: E01 on 2 % of train for 1 epoch. This proves the pipeline end to end and gives the epoch-time estimate. **Not needed for the proposal** — if Day 3 slips, move it to Dec 8 and protect Day 4.
 
 ### Day 4 (Dec 6–7): proposal
 The proposal content comes from `PROJECT_SPEC.md` + `DATA.md` + the EDA figures. The humans write it; Claude Code supplies figures and tables only.
