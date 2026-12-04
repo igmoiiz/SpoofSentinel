@@ -30,7 +30,10 @@ def test_trim_changes_test_input(fake_project):
 
 
 def test_class_weights_and_sampler():
-    w = class_weights([0, 1, 1, 1])
-    assert w[0] > w[1] and torch.isclose(w.mean(), torch.tensor(1.0))
+    labels = torch.tensor([0, 1, 1, 1])
+    w = class_weights(labels)
+    assert w[0] > w[1]
+    assert torch.isclose(w[labels].sum(), torch.tensor(4.0))  # per-sample weights sum to N
+    assert torch.isclose(w[0] * 1, w[1] * 3)  # each class contributes equally
     s = balanced_sampler([0, 1, 1, 1, 1, 1, 1, 1], seed=0)
     assert len(list(iter(s))) == 8
