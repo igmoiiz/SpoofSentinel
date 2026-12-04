@@ -1,0 +1,6 @@
+# E14 — Stage B: RawNetLite on the raw waveform (no spectrogram front-end, so independent of F*)
+exp_id: E14
+frontend: {name: raw}
+model: {name: rawnet_lite, dropout: 0.3}
+augment: {enabled: false}
+train: {batch_size: 24}     # ARCHITECTURE.md §4: RawNetLite 24

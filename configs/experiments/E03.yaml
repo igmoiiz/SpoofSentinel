@@ -1,0 +1,5 @@
+# E03 — Stage A: SimpleCNN + lfcc, otherwise identical to E01
+exp_id: E03
+frontend: {name: lfcc}
+model: {name: simple_cnn, batchnorm: true, dropout: 0.3}
+augment: {enabled: false}
