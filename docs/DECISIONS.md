@@ -30,7 +30,7 @@ Format: `D-NN | date | decision | why | alternatives rejected`. Claude Code appe
 ## Pending verifications (resolve and log as new D-entries)
 - [ ] Python 3.11 venv recreated; `requirements.lock.txt` generated
 - [ ] PyTorch wheel supports `sm_61` on the GTX 1070
-- [ ] Waveform cache: exact size per split; int16 round-trip error (ITW bit depth)
+- [x] Waveform cache: train 2.78 GB, dev 2.77 GB, eval 7.08 GB, itw 4.36 GB (17.0 GB, `cache/wave/meta.json` per split); 50-utt spot check per split: ASVspoof bit-exact, ITW max abs error 1.5e-5 (float32 → int16), no clipping
 - [x] Download links checked 2026-12-03: Zenodo `LA.zip` 7,640,952,520 B (record 6906306, same file on Edinburgh DataShare); HF `release_in_the_wild.zip` 8,161,489,023 B
 - [x] Exact LA.zip folder and protocol names; protocol column order (D-21)
 - [x] ITW `meta.csv` column names, label strings, sample rate (D-21)
