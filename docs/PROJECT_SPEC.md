@@ -3,7 +3,7 @@
 ## 1. Title
 **SpoofSentinel: Generalizable Audio Deepfake Detection Against Unseen Synthesis Attacks**
 
-Group members: Abdullah Nadeem (233577), Shah Abdullah (233585)
+Group members: Abdul Moaiz (233507), Abdullah Nadeem (233577), Shah Abdullah (233585) · Section CS-A-F23-7th · Instructor: Dr. Abdul Jabbar
 
 ## 2. Problem
 Text-to-speech (TTS) and voice-conversion (VC) systems now produce speech that humans frequently cannot distinguish from real speech. This enables voice-clone fraud, impersonation and attacks on voice-biometric authentication. Automatic spoofing countermeasures (CMs) exist, but they are trained on a fixed set of synthesis algorithms and are deployed against algorithms they have never seen.
@@ -17,7 +17,7 @@ Text-to-speech (TTS) and voice-conversion (VC) systems now produce speech that h
 | 4 | Müller et al., "Harder or Different? Understanding Generalization of Audio Deepfake Detection", arXiv:2406.03512 | On ASVspoof 2021 DF and In-the-Wild, degradation is almost entirely due to *difference*, not *hardness*; more capacity may not help | Motivates augmentation/representation study rather than bigger models |
 | 5 | Chen et al. (UR-AIR), "Channel-Robust Synthetic Speech Detection System for ASVspoof 2021", arXiv:2107.12018 | Large train→eval gap; channel/codec augmentation helps | Augmentation as a generalization lever |
 | 6 | Huang et al., "Generalizable Audio Deepfake Detection via Latent Space Refinement and Augmentation", arXiv:2501.14240 | SSL features + latent augmentation evaluated on 2019 LA, 2021 LA/DF, ITW | Current SOTA direction; SSL comparison row |
-| 7 (VERIFY) | Müller et al., "Speech is Silver, Silence is Golden: What do ASVspoof-trained Models Really Learn?", ASVspoof Workshop 2021 | Reported that leading/trailing silence duration correlates with labels in ASVspoof 2019, enabling shortcut learning | Motivates the silence-trimming control experiment (E09) |
+| 7 | Müller et al., "Speech is Silver, Silence is Golden: What do ASVspoof-trained Models Really Learn?", arXiv:2106.12914, 2021 (verified D-26) | Reported that leading/trailing silence duration correlates with labels in ASVspoof 2019, enabling shortcut learning | Motivates the silence-trimming control experiment (E09) |
 
 ## 4. Problem statement (gap)
 Countermeasures trained on ASVspoof 2019 LA achieve low error on attacks seen in training, but error rises sharply on unseen synthesis attacks and on real-world recordings. Prior work attributes this mostly to distribution *difference* rather than task *hardness* (Ref. 4), which implies that representation and augmentation choices — not model size — are the main levers. There is no single controlled study, under a fixed small compute budget, that isolates the effect of (i) input representation, (ii) architecture family, (iii) augmentation, and (iv) the dataset's silence shortcut on the **generalization gap**.

@@ -22,7 +22,7 @@
 - [x] Smoke run: E01 on 2 % of train for 1 epoch. This proves the pipeline end to end and gives the epoch-time estimate. **Not needed for the proposal** — if Day 3 slips, move it to Dec 8 and protect Day 4.
 
 ### Day 4 (Dec 6–7): proposal
-The proposal content comes from `PROJECT_SPEC.md` + `DATA.md` + the EDA figures. The humans write it; Claude Code supplies figures and tables only.
+The proposal content comes from `PROJECT_SPEC.md` + `DATA.md` + the EDA figures. Written by Claude Code at the group's request (D-26) in `reports/proposal/`; the group reviews it before submission.
 - Title, members, introduction, literature review (≥ 3 papers, each with its limitation)
 - Problem statement and gap, motivation, objectives
 - Proposed approach and candidate architectures (M0–M4)
