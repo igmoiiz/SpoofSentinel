@@ -1,0 +1,7 @@
+# E12_bs64 — Stage D: E13 (ResNet18 + logspec) on the 50 % attack-stratified subset (seed 42), batch size 64 (3.1 GB, measured) (D-30)
+exp_id: E12_bs64
+frontend: {name: logspec}
+model: {name: resnet18, keep_maxpool: true}
+augment: {enabled: false}
+data: {train_subset_frac: 0.5}
+train: {batch_size: 64}

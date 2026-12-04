@@ -50,7 +50,7 @@ All Stage D runs train on a fixed, attack-stratified 50 % subset (seed 42). Each
 | ID | Change | New runs | Purpose |
 |---|---|---|---|
 | ★E10 | lr ∈ {1e-3, 3e-4, 1e-4, 3e-5} | 4 (1e-4 is the subset baseline) | learning-rate sweep |
-| ★E11 | optimizer ∈ {AdamW, SGD(momentum 0.9, lr ×10)} vs Adam (= E10 baseline) | 2 | optimizer comparison |
+| ★E11 | SGD (momentum 0.9, lr ×10) vs Adam/AdamW (= E10 baseline; `adam` + weight decay already is AdamW, D-30) | 1 | optimizer comparison |
 | ★E12 | batch size ∈ {16, 64} vs 32 (= E10 baseline) | 2 | batch-size effect |
 | E15 | balanced sampler vs class weights (= E10 baseline) | 1 | imbalance handling |
 | E16 | Optuna, **8 trials** on (lr, wd, dropout, batch), each trial on **10 %** of train for 8 epochs, objective dev EER; run overnight | 1 slot | hyperparameter tuning (optional — if skipped, E10–E12 are the tuning evidence) |

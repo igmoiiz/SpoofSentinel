@@ -1,0 +1,7 @@
+# E11_sgd — Stage D: E13 (ResNet18 + logspec) on the 50 % attack-stratified subset (seed 42), SGD momentum 0.9, lr x10 = 1e-3 (D-30)
+exp_id: E11_sgd
+frontend: {name: logspec}
+model: {name: resnet18, keep_maxpool: true}
+augment: {enabled: false}
+data: {train_subset_frac: 0.5}
+optim: {name: sgd, lr: 1.0e-3}
