@@ -1,0 +1,5 @@
+# E02 — Stage A: SimpleCNN + mel, otherwise identical to E01
+exp_id: E02
+frontend: {name: mel}
+model: {name: simple_cnn, batchnorm: true, dropout: 0.3}
+augment: {enabled: false}

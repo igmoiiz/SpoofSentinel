@@ -78,6 +78,12 @@ model:
   channels: [16, 32, 64, 128]
   kernel_size: 3
   n_classes: 2
+  keep_maxpool: true        # resnet18: torchvision's initial maxpool
+  sinc_filters: 20          # rawnet_lite (RawNet2 values, D-27)
+  sinc_kernel: 1024         # made odd (1025) inside SincConv
+  sinc_learnable: true      # learnable band edges, mel-spaced init
+  block_channels: [20, 20, 128, 128, 128, 128]
+  gru_hidden: 1024
 
 loss:
   name: ce

@@ -63,11 +63,11 @@ def _read_yaml(path: Path) -> dict:
 
 
 def find_base(path: Path) -> Path:
-    """Locate configs/base.yaml by walking up from an experiment file."""
+    """Locate base.yaml by walking up from a config file (an experiment yaml or a run folder)."""
     for parent in [path.parent, *path.parents]:
-        cand = parent / BASE_NAME
-        if cand.is_file():
-            return cand
+        for cand in (parent / BASE_NAME, parent / "configs" / BASE_NAME):
+            if cand.is_file():
+                return cand
     raise FileNotFoundError(f"no {BASE_NAME} found above {path}")
 
 

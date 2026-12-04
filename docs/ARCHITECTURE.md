@@ -41,7 +41,7 @@ All from-scratch models take ~4 s audio and output 2 logits. Parameter counts ar
 ### M1 — LCNN (from scratch)
 - Light CNN with Max-Feature-Map (MFM) activations: each MFM layer splits channels in half and takes the element-wise max.
 - Layout (ASVspoof-baseline style): conv5×5 MFM → maxpool → [conv1×1 MFM, BN, conv3×3 MFM] ×4 with maxpools → global pooling → FC-MFM → dropout → FC(2)
-- Target: ~0.5–1 M params.
+- Target: ~0.5–1 M params; the implemented layout with global pooling has 164 k (D-27).
 - Why: LCNN is the standard ASVspoof countermeasure baseline and is evaluated in Müller et al. 2022. MFM acts as competitive feature selection.
 
 ### M2 — ResNet18-1ch (from scratch)
@@ -51,12 +51,12 @@ All from-scratch models take ~4 s audio and output 2 logits. Parameter counts ar
 - Why: tests whether more depth and capacity help generalization. Müller et al. 2024 predicts it will not help much.
 
 ### M3 — RawNetLite (raw waveform, from scratch)
-- Front: SincConv (learnable band-pass filters, 70 filters, kernel 1024 — shrink to 251 if VRAM-bound), then abs → maxpool(3) → BN → LeakyReLU
+- Front: SincConv (learnable band-pass filters, 20 filters, kernel 1024, as in RawNet2; D-27), then abs → maxpool(3) → BN → LeakyReLU
 - 6 residual 1D blocks with FMS (filter-wise feature map scaling, sigmoid gating)
 - GRU(1024) → FC(2), or global average + FC if the GRU is slow on Pascal
 - Target: < 1.5 M params (excluding the GRU option).
 - Why: removes the hand-crafted spectrogram. It tests whether learned filters generalize better.
-- **VERIFY** block details against the RawNet2 paper (Tak et al., ICASSP 2021) and record the outcome in DECISIONS.md.
+- Block details checked against RawNet2 (Tak et al., ICASSP 2021): D-27.
 
 ### M4 — SSL-Head (comparison row only)
 - Offline: `microsoft/wavlm-base` (HuggingFace `transformers`), frozen, in eval mode, fp32.
@@ -77,7 +77,7 @@ All from-scratch models take ~4 s audio and output 2 logits. Parameter counts ar
 | optimizer | Adam, lr 1e-4, betas (0.9, 0.999) | E10–E12 vary these |
 | weight decay | 1e-4 (AdamW when > 0) | E08 varies this |
 | scheduler | cosine annealing with linear warmup (1 epoch) | |
-| batch size | 32 (SimpleCNN/LCNN 64; RawNetLite 24) | reduce on OOM; 8 GB VRAM |
+| batch size | 32 (RawNetLite 24) | LCNN at 64 spills past 8 GB (D-27) |
 | epochs | max 30 | |
 | early stopping | patience 6 on **dev EER** | |
 | grad clip | 5.0 | |
