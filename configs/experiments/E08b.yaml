@@ -1,0 +1,6 @@
+# E08b — Stage C: E01 with weight decay 1e-3
+exp_id: E08b
+frontend: {name: logspec}
+model: {name: simple_cnn, batchnorm: true, dropout: 0.3}
+augment: {enabled: false}
+optim: {weight_decay: 1.0e-3}

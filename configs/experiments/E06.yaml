@@ -1,0 +1,5 @@
+# E06 — Stage C: E01 with BatchNorm off (BN ablation)
+exp_id: E06
+frontend: {name: logspec}
+model: {name: simple_cnn, batchnorm: false, dropout: 0.3}
+augment: {enabled: false}
