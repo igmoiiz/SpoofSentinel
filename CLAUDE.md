@@ -46,6 +46,7 @@ spoofsentinel/                  # = repo root
 ├── README.md
 ├── requirements.txt            # readable dependency list
 ├── requirements.lock.txt       # pip freeze, exact versions (committed)
+├── pyproject.toml              # package metadata; `pip install -e .` makes `spoofsentinel` importable
 ├── .gitignore
 ├── configs/
 │   ├── base.yaml
@@ -56,15 +57,17 @@ spoofsentinel/                  # = repo root
 ├── cache/                      # wave/ int16 waveform memmaps, ssl/ pooled features (gitignored)
 ├── src/spoofsentinel/
 │   ├── __init__.py
-│   ├── config.py               # yaml load + merge + dataclass
+│   ├── config.py               # yaml load + deep merge → Cfg (dict with attribute access)
 │   ├── seed.py
 │   ├── data/
 │   │   ├── manifests.py        # protocol/meta parsing → unified CSV manifests
+│   │   ├── audio.py            # decode/mono/resample, trim, crop/pad, sliding windows (shared with API)
+│   │   ├── wave_cache.py       # int16 memmap waveform cache reader/writer
 │   │   ├── dataset.py          # torch Dataset: load, crop/pad, waveform aug
 │   │   ├── augment.py          # waveform augmentations
 │   │   └── sampler.py          # class-balanced sampler
 │   ├── features/
-│   │   └── frontends.py        # GPU feature extractors: logspec, mel, lfcc, cqt, raw
+│   │   └── frontends.py        # GPU feature extractors: logspec, mel, lfcc, raw (+ CMVN, SpecAugment)
 │   ├── models/
 │   │   ├── registry.py
 │   │   ├── simple_cnn.py
@@ -80,7 +83,7 @@ spoofsentinel/                  # = repo root
 ├── scripts/
 │   ├── verify_env.py
 │   ├── build_manifests.py
-│   ├── cache_waveforms.py      # decode once → cache/wave/<split>.int16.npy (DATA.md §6.1)
+│   ├── cache_waveforms.py      # decode once → cache/wave/<split>.int16.bin (DATA.md §6.1)
 │   ├── run_eda.py
 │   ├── run_experiment.sh
 │   ├── make_results_table.py
@@ -93,6 +96,10 @@ spoofsentinel/                  # = repo root
 │   ├── static/index.html       # minimal upload demo page
 │   └── Dockerfile
 ├── tests/
+│   ├── conftest.py             # tiny synthetic ASVspoof/ITW dataset fixture
+│   ├── test_config.py
+│   ├── test_audio.py           # audio.py + augment.py
+│   ├── test_wave_cache.py
 │   ├── test_manifests.py
 │   ├── test_dataset.py
 │   ├── test_frontends.py

@@ -1,12 +1,23 @@
 # Base config. Experiment files override only what they change.
 exp_id: base
 seed: 42
+deterministic: false        # true = cudnn.deterministic (slower); seeds are always fixed
 
 paths:
   asv19_root: dataset/LA                     # VERIFY after unzip
   asv19_protocols: dataset/LA/ASVspoof2019_LA_cm_protocols
+  asv19_protocol_files:                      # VERIFY names after unzip
+    train: ASVspoof2019.LA.cm.train.trn.txt
+    dev: ASVspoof2019.LA.cm.dev.trl.txt
+    eval: ASVspoof2019.LA.cm.eval.trl.txt
+  asv19_audio_dirs:                          # relative to asv19_root; {utt_id}.flac inside
+    train: ASVspoof2019_LA_train/flac
+    dev: ASVspoof2019_LA_dev/flac
+    eval: ASVspoof2019_LA_eval/flac
+  asv19_audio_ext: .flac
   itw_root: dataset/release_in_the_wild      # VERIFY after unzip
   itw_meta: dataset/release_in_the_wild/meta.csv
+  itw_columns: {file: file, speaker: speaker, label: label}   # VERIFY against meta.csv header
   manifests: data/processed/manifests
   cache: cache
   runs: runs
@@ -23,31 +34,41 @@ data:
   wave_cache: cache/wave    # int16 memmap per split, built by scripts/cache_waveforms.py (DATA.md §6.1)
   num_workers: 6
   pin_memory: true
+  info_workers: 8           # threads for soundfile.info() while building manifests
 
 preprocess:
   trim_silence:             # energy-based trim; applied before crop/pad
     train: false            # E09a sets true
     test: false             # E09a and E09b set true (dev/eval/itw scoring)
   top_db: 40
+  trim_frame: 400           # 25 ms frames for the energy VAD
+  trim_hop: 160             # 10 ms hop
   peak_normalize: false
 
 frontend:
-  name: logspec             # logspec | mel | lfcc | cqt | raw
+  name: logspec             # logspec | mel | lfcc | raw | none (cqt not implemented, D-13)
   n_fft: 512
   win_length: 400
   hop_length: 160
   n_mels: 80
   n_lfcc: 20                # + delta + delta-delta = 60
-  cqt_bins: 84
+  lfcc_filters: 20          # linear filterbank size (ASVspoof 2019 LFCC baseline style)
   log_eps: 1.0e-6
   instance_cmvn: true
+  cmvn_eps: 1.0e-5
 
 augment:
   enabled: false
   gain:      {p: 0.5, db: 6}
-  noise:     {p: 0.5, snr_min: 10, snr_max: 40}
-  rawboost:  {p: 0.0}
-  codec:     {p: 0.0}
+  noise:     {p: 0.5, snr_min: 10, snr_max: 40, kinds: [white, pink]}
+  rawboost:
+    p: 0.0
+    fir_bands: [1, 5]       # number of notch/band filters (min, max)
+    fir_taps: [11, 101]     # FIR length range (odd)
+    impulse_ratio: 0.001    # fraction of samples hit by impulsive noise
+    impulse_gain_db: [-20, -5]
+    colored_snr: [10, 40]
+  codec:     {p: 0.0}       # not implemented (E19b dropped, D-13)
   specaugment: {p: 0.0, freq_masks: 2, freq_width: 20, time_masks: 2, time_width: 40}
 
 model:
@@ -55,6 +76,8 @@ model:
   batchnorm: true
   dropout: 0.3
   channels: [16, 32, 64, 128]
+  kernel_size: 3
+  n_classes: 2
 
 loss:
   name: ce
@@ -84,6 +107,12 @@ eval:
   splits: [dev, eval, itw]
   batch_size: 64
   threshold_source: dev_eer
+
+eda:
+  silence_sample_per_split: 2000   # stratified by label
+  spec_sample_per_class: 300       # utterances averaged for the mean log-spectrogram maps
+  figure_dpi: 150
+  example_attacks_per_split: 6     # spoof examples per split for the example-visuals figure
 
 ssl:
   model_id: microsoft/wavlm-base   # fallback: facebook/wav2vec2-base

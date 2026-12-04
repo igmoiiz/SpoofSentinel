@@ -96,7 +96,7 @@ Notes for the report:
 ## 6. Preprocessing (identical in training, evaluation and API)
 
 1. Decode with `soundfile` → float32 mono. If stereo, average channels.
-2. Resample to **16 kHz** if needed (`torchaudio.functional.resample`).
+2. Resample to **16 kHz** if needed (`scipy.signal.resample_poly`, D-20).
 3. Optional silence trim (`preprocess.trim_silence.train` / `.test`, energy-based, `top_db`), applied before crop/pad. Default **off** for both; E09a turns on both, E09b turns on `test` only (evaluation of an existing checkpoint).
 4. Fixed length **L = 64,000 samples (4.0 s)**:
    - train: random crop if longer; **repeat-pad** if shorter;
@@ -119,7 +119,7 @@ Notes for the report:
 
 The CPU (4 cores) cannot decode FLAC fast enough to keep the GPU busy, and eval (~71k files) + itw (~32k) are re-scored for every run. So steps 1–2 above (decode → mono → 16 kHz) are run **once** per split and stored:
 
-- `cache/wave/<split>.int16.npy` — all utterances concatenated, int16, opened with `np.load(mmap_mode="r")`.
+- `cache/wave/<split>.int16.bin` — all utterances concatenated, raw int16, opened with `np.memmap(mode="r")`.
 - `cache/wave/<split>.index.csv` — `utt_id, offset, length` in manifest order.
 - `cache/wave/<split>.meta.json` — manifest hash, sample rate, total samples, build time. The Dataset refuses to load a cache whose manifest hash does not match.
 
