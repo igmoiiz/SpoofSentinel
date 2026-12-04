@@ -1,0 +1,5 @@
+# E05 — Stage B: LCNN on F* = logspec (D-28)
+exp_id: E05
+frontend: {name: logspec}
+model: {name: lcnn, dropout: 0.3}
+augment: {enabled: false}
