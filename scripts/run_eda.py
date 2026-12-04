@@ -2,8 +2,8 @@
 
 Tables (pandas/numpy only): counts, imbalance, durations, sample rates, speakers,
 silence analysis, seen/unseen attacks. Figures that need spectrograms (example
-visuals, mean log-spectrogram maps) use the training front-ends and need torch;
-skip them with --no-spectra.
+visuals, mean log-spectrogram maps, augmentation demo) use the training front-ends
+and need torch; skip them with --no-spectra.
 """
 
 from __future__ import annotations
@@ -148,20 +148,22 @@ def silence(dfs, cfg, out, dpi):
     save(fig, out, "silence.png", dpi)
 
 
+def make_frontend(cfg, name):
+    """Eval-mode front-end without CMVN, so figures show raw log-energies."""
+    from spoofsentinel.config import Cfg
+    from spoofsentinel.features.frontends import Frontend
+
+    c = Cfg(cfg.copy())
+    c["frontend"] = Cfg({**cfg.frontend, "name": name, "instance_cmvn": False})
+    c["augment"] = Cfg({**cfg.augment, "enabled": False})
+    return Frontend(c).eval()
+
+
 def spectra(dfs, cfg, out, dpi):
     """Example visuals per front-end and the mean log-spectrogram difference map."""
     import torch
 
-    from spoofsentinel.config import Cfg
-    from spoofsentinel.features.frontends import Frontend
-
-    def fe(name):
-        c = Cfg(cfg.copy())
-        c["frontend"] = Cfg({**cfg.frontend, "name": name, "instance_cmvn": False})
-        c["augment"] = Cfg({**cfg.augment, "enabled": False})
-        return Frontend(c).eval()
-
-    fes = {n: fe(n) for n in ("logspec", "mel", "lfcc")}
+    fes = {n: make_frontend(cfg, n) for n in ("logspec", "mel", "lfcc")}
     d, e = cfg.data, cfg.eda
 
     def feats(path):
@@ -182,10 +184,14 @@ def spectra(dfs, cfg, out, dpi):
             axes[i, 0].plot(np.arange(len(x)) / d.sample_rate, x, lw=0.3)
             axes[i, 0].set_ylabel(r.attack)
             for j, n in enumerate(("logspec", "mel", "lfcc"), 1):
-                axes[i, j].imshow(f[n], origin="lower", aspect="auto", cmap="magma")
+                m = f[n]
+                if n == "lfcc":  # c0 dwarfs the rest; standardise each coefficient for display only
+                    m = (m - m.mean(1, keepdims=True)) / (m.std(1, keepdims=True) + 1e-8)
+                axes[i, j].imshow(m, origin="lower", aspect="auto", cmap="magma")
                 if i == 0:
-                    axes[i, j].set_title(n)
+                    axes[i, j].set_title(n if n != "lfcc" else "lfcc (per-coeff. z-score)")
         axes[0, 0].set_title("waveform")
+        axes[-1, 1].set_xlabel("frame (10 ms)")
         save(fig, out, f"examples_{s}.png", dpi)
 
     # mean log-spectrogram per class (train) and the difference map
@@ -206,6 +212,51 @@ def spectra(dfs, cfg, out, dpi):
         ax.set_title(f"mean log-spectrogram: {t}")
         fig.colorbar(im, ax=ax)
     save(fig, out, "mean_logspec.png", dpi)
+
+
+def augmentation_demo(dfs, cfg, out, dpi):
+    """One bonafide train utterance under each training augmentation (waveform + log-mel)."""
+    import torch
+
+    from spoofsentinel.config import Cfg
+    from spoofsentinel.data.augment import add_noise, gain, rawboost_lite
+    from spoofsentinel.features.frontends import SpecAugment
+
+    d, a = cfg.data, cfg.augment
+    df = dfs["train"]
+    r = df[df.label == 0].sample(1, random_state=cfg.seed).iloc[0]
+    x = crop_or_pad(load_audio(r.path, d.sample_rate), d.max_len, "start", d.pad_mode)
+    rng = np.random.default_rng(cfg.seed)
+    lo = a.noise.snr_min  # strongest setting in the training range, so the effect is visible
+    variants = {
+        "original": x,
+        f"gain (±{a.gain.db} dB)": gain(x, rng, a.gain.db),
+        f"white noise, SNR {lo} dB": add_noise(x, rng, lo, "white"),
+        f"pink noise, SNR {lo} dB": add_noise(x, rng, lo, "pink"),
+        "RawBoost-lite": rawboost_lite(x.copy(), rng, a.rawboost),
+    }
+    mel = make_frontend(cfg, "mel")
+    with torch.no_grad():
+        feats = {k: mel(torch.from_numpy(v)[None]) for k, v in variants.items()}
+        torch.manual_seed(cfg.seed)
+        sa = SpecAugment(Cfg({**a.specaugment, "p": 1.0})).train()
+        floor = feats["original"].min()  # mask with the spectrogram floor so masks show as dark bands
+        masked = sa(feats["original"] - floor) + floor
+    variants["SpecAugment (log-mel masks)"] = x
+    feats["SpecAugment (log-mel masks)"] = masked
+
+    t = np.arange(len(x)) / d.sample_rate
+    fig, axes = plt.subplots(len(variants), 2, figsize=(12, 1.9 * len(variants)),
+                             gridspec_kw={"width_ratios": [1, 1.4]})
+    for i, (name, w) in enumerate(variants.items()):
+        axes[i, 0].plot(t, w, lw=0.3)
+        axes[i, 0].set_ylim(-1, 1)
+        axes[i, 0].set_ylabel(name, rotation=0, ha="right", va="center")
+        axes[i, 1].imshow(feats[name][0, 0].numpy(), origin="lower", aspect="auto", cmap="magma")
+    axes[0, 0].set_title("waveform")
+    axes[0, 1].set_title("log-mel spectrogram")
+    axes[-1, 0].set_xlabel("time (s)")
+    save(fig, out, "augmentation.png", dpi)
 
 
 def main() -> None:
@@ -230,6 +281,7 @@ def main() -> None:
         silence(dfs, cfg, out, dpi)
     if not args.no_spectra and {"train", "eval"} <= dfs.keys():
         spectra(dfs, cfg, out, dpi)
+        augmentation_demo(dfs, cfg, out, dpi)
 
 
 if __name__ == "__main__":
