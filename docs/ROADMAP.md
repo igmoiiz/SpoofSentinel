@@ -3,22 +3,22 @@
 ## Phase 1 — due 2026-12-07 (proposal PDF)
 
 ### Day 1 (Dec 3–4): environment and data
-- [ ] Recreate `.venv` with **Python 3.11** (the current one is 3.14); install torch from the cu126 index; confirm `sm_61` in the arch list; `pip freeze > requirements.lock.txt`; log the outcome in DECISIONS.md.
-- [ ] Create the repo skeleton exactly as in CLAUDE.md §4; first commit.
-- [ ] `scripts/verify_env.py`: Python, torch version, CUDA availability, `sm_61` in the arch list, soundfile/libsndfile version, free disk space on the data paths. Fail with a clear message.
-- [ ] Start the downloads in the background immediately: `LA.zip` (HDD), `release_in_the_wild.zip`. They are large and are the critical path.
-- [ ] `config.py` + `configs/base.yaml` loading and merging, with a test.
+- [x] Recreate `.venv` with **Python 3.11** (the current one is 3.14); install torch from the cu126 index; confirm `sm_61` in the arch list; `pip freeze > requirements.lock.txt`; log the outcome in DECISIONS.md.
+- [x] Create the repo skeleton exactly as in CLAUDE.md §4; first commit.
+- [x] `scripts/verify_env.py`: Python, torch version, CUDA availability, `sm_61` in the arch list, soundfile/libsndfile version, free disk space on the data paths. Fail with a clear message.
+- [x] Start the downloads in the background immediately: `LA.zip` (HDD), `release_in_the_wild.zip`. They are large and are the critical path.
+- [x] `config.py` + `configs/base.yaml` loading and merging, with a test.
 
 ### Day 2 (Dec 4–5): manifests and EDA
-- [ ] `data/manifests.py` + `scripts/build_manifests.py` with all validations from DATA.md §3, plus tests on a tiny fake protocol file.
-- [ ] `scripts/run_eda.py` → every output in DATA.md §4 (CSV + PNG, 150 dpi, consistent style).
-- [ ] `notebooks/01_eda.ipynb` that loads and displays the EDA outputs.
+- [x] `data/manifests.py` + `scripts/build_manifests.py` with all validations from DATA.md §3, plus tests on a tiny fake protocol file.
+- [x] `scripts/run_eda.py` → every output in DATA.md §4 (CSV + PNG, 150 dpi, consistent style).
+- [x] `notebooks/01_eda.ipynb` that loads and displays the EDA outputs.
 
 ### Day 3 (Dec 5–6): preprocessing and augmentation
-- [ ] `data/dataset.py`: decode, resample, crop/pad, optional trim. Tests check output shape `[64000]` and that eval mode is deterministic.
-- [ ] `scripts/cache_waveforms.py` (DATA.md §6.1): start it for train/dev as soon as the manifests exist; eval/itw can build overnight. Test: cache == on-the-fly decode.
-- [ ] `features/frontends.py`: logspec, mel and lfcc, with shape tests.
-- [ ] `data/augment.py`: gain, noise, rawboost_lite, SpecAugment. Figure showing the waveform and spectrogram before and after each one.
+- [x] `data/dataset.py`: decode, resample, crop/pad, optional trim. Tests check output shape `[64000]` and that eval mode is deterministic.
+- [x] `scripts/cache_waveforms.py` (DATA.md §6.1): start it for train/dev as soon as the manifests exist; eval/itw can build overnight. Test: cache == on-the-fly decode.
+- [x] `features/frontends.py`: logspec, mel and lfcc, with shape tests.
+- [x] `data/augment.py`: gain, noise, rawboost_lite, SpecAugment. Figure showing the waveform and spectrogram before and after each one.
 - [ ] Smoke run: E01 on 2 % of train for 1 epoch. This proves the pipeline end to end and gives the epoch-time estimate. **Not needed for the proposal** — if Day 3 slips, move it to Dec 8 and protect Day 4.
 
 ### Day 4 (Dec 6–7): proposal
