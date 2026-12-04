@@ -8,7 +8,11 @@ from torch.utils.data import WeightedRandomSampler
 
 
 def class_weights(labels, n_classes: int = 2) -> torch.Tensor:
-    """Inverse-frequency weights normalised to mean 1, computed from the train labels."""
+    """Inverse-frequency ("balanced") weights N / (K * n_c) from the train labels.
+
+    Each class then contributes equally to the loss, and the per-sample weights sum to N,
+    so the loss scale matches unweighted cross-entropy.
+    """
     counts = np.bincount(np.asarray(labels, dtype=int), minlength=n_classes).astype(float)
     if (counts == 0).any():
         raise ValueError(f"empty class in labels: counts={counts.tolist()}")
