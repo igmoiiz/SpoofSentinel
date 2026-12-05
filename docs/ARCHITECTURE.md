@@ -61,7 +61,7 @@ All from-scratch models take ~4 s audio and output 2 logits. Parameter counts ar
 ### M4 — SSL-Head (comparison row only)
 - Offline: `microsoft/wavlm-base` (HuggingFace `transformers`), frozen, in eval mode, fp32.
   - For each utterance (same 4 s crop as the other models), take the hidden states of all layers (13 × [T', 768]).
-  - Store mean and std pooling per layer → `[13, 1536]` in fp16, cached at `cache/ssl/<split>.npy`.
+  - Store mean and std pooling per layer → `[13, 1536]` in fp16, cached at `cache/ssl/<model>/<split>.npy` (D-36).
   - Size ≈ 40 KB per utterance. **VERIFY** the total after extraction.
 - Trainable head:
   - Learnable softmax weights over the 13 layers

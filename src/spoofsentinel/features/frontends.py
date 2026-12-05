@@ -120,14 +120,14 @@ class Frontend(nn.Module):
         super().__init__()
         fc, sr = cfg.frontend, cfg.data.sample_rate
         name = fc.name
-        self.is_2d = name != "raw"
+        self.is_2d = name not in ("raw", "none")
         if name == "logspec":
             self.feat = LogSpec(fc)
         elif name == "mel":
             self.feat = LogMel(fc, sr)
         elif name == "lfcc":
             self.feat = LFCC(fc, sr)
-        elif name == "raw":
+        elif name in ("raw", "none"):  # none: the input is already a feature (E20 cached SSL features)
             self.feat = Raw()
         else:
             raise ValueError(f"unknown/unsupported front-end {name!r} (cqt dropped, D-13)")
