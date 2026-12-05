@@ -17,6 +17,17 @@ python scripts/cache_waveforms.py --cfg configs/base.yaml
 python -m spoofsentinel.train --cfg configs/experiments/E01.yaml
 ```
 
+## API
+```bash
+python scripts/export_model.py --run runs/<run_id>      # copies the chosen run into api/model/
+uvicorn api.main:app --host 0.0.0.0 --port 8000         # demo page at http://localhost:8000
+curl -F "file=@clip.wav" http://localhost:8000/predict  # {"p_spoof": ..., "label": ..., ...}
+
+docker build -f api/Dockerfile -t spoofsentinel .       # CPU image, from the repo root
+docker run -p 8000:7860 spoofsentinel
+```
+Endpoints: `GET /health`, `GET /model-info`, `POST /predict` (multipart `file`, optional `?threshold=`), `GET /` (demo page). Interactive docs at `/docs`. No authentication: this is a course demo.
+
 ## Data
 Download both zips into `dataset/` at the repo root and unzip them there (see `docs/DATA.md`). ASVspoof 2019 LA: https://datashare.ed.ac.uk/handle/10283/3336 · In-the-Wild: https://huggingface.co/datasets/mueller91/In-The-Wild
 

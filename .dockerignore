@@ -1,0 +1,7 @@
+# Keep the build context small: only src/, configs/, api/ and pyproject.toml are needed.
+*
+!pyproject.toml
+!src/
+!configs/base.yaml
+!api/
+**/__pycache__
