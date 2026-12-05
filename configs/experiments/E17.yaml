@@ -1,0 +1,5 @@
+# E17 — Stage E: E13 (ResNet18 + logspec, Adam lr 1e-4, batch 32, full data) + noise + gain (D-34)
+exp_id: E17
+frontend: {name: logspec}
+model: {name: resnet18, keep_maxpool: true}
+augment: {enabled: true}                           # base: gain p 0.5, noise p 0.5

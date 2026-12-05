@@ -14,6 +14,7 @@ import csv
 import json
 import logging
 import math
+import os
 import subprocess
 import sys
 import time
@@ -59,6 +60,16 @@ def save_provenance(run: Path, cfg) -> None:
     (run / "git_hash.txt").write_text(_git("rev-parse", "HEAD") + dirty + "\n", encoding="utf-8")
     freeze = subprocess.run([sys.executable, "-m", "pip", "freeze"], capture_output=True, text=True)
     (run / "pip_freeze.txt").write_text(freeze.stdout, encoding="utf-8")
+
+
+def save_atomic(obj, path: Path) -> None:
+    """torch.save to a temp file, fsync, then rename: a power cut leaves the old file intact (D-33)."""
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "wb") as f:
+        torch.save(obj, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
 
 
 # ---------------------------------------------------------------- data
@@ -227,18 +238,18 @@ def train(cfg, run: Path | None = None) -> Path:
             weights = {"model": model.state_dict(), "epoch": epoch, "dev_eer": eer}
             if eer < best_eer:
                 best_eer, best_epoch, bad = eer, epoch, 0
-                torch.save(weights, run / "best.pt")
+                save_atomic(weights, run / "best.pt")
                 (run / "dev_threshold.json").write_text(json.dumps(
                     {"threshold": thr, "dev_eer": eer, "epoch": epoch}, indent=2))
             else:
                 bad += 1
             state = {**weights, "opt": opt.state_dict(), "sched": sched.state_dict(),
                      "best_eer": best_eer, "best_epoch": best_epoch, "bad": bad}
-            torch.save(state, run / "last.pt")
+            save_atomic(state, run / "last.pt")
             if t.early_stop_patience and bad >= t.early_stop_patience:
                 log.info("early stop: no dev EER improvement for %d epochs", bad)
                 break
-    torch.save({**state, "done": True}, run / "last.pt")
+    save_atomic({**state, "done": True}, run / "last.pt")
     log.info("best dev EER %.2f%% at epoch %d", 100 * best_eer, best_epoch)
     return run
 

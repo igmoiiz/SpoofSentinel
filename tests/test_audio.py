@@ -70,3 +70,12 @@ def test_augment_deterministic_given_rng_and_bounded():
     assert build_waveform_augment({"enabled": False}) is None
     y = rawboost_lite(x.copy(), np.random.default_rng(2), aug["rawboost"])
     assert y.shape == x.shape and np.isfinite(y).all()
+
+
+def test_waveform_augment_pickles():
+    import pickle
+
+    aug = {"enabled": True, "gain": {"p": 1.0, "db": 6}, "rawboost": {"p": 0.0},
+           "noise": {"p": 1.0, "snr_min": 10, "snr_max": 20, "kinds": ["white"]}}
+    f = pickle.loads(pickle.dumps(build_waveform_augment(aug)))  # DataLoader workers on Windows
+    assert f(np.zeros(1600, np.float32) + 0.1, np.random.default_rng(0)).shape == (1600,)
