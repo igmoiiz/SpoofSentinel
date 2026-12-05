@@ -1,0 +1,7 @@
+# FINAL — E13's configuration (selected by the dev-only rule, D-35) retrained with seed 1.
+# Seed 42 is the E13 run itself. Report mean ± std over seeds 42/1/7 (EXPERIMENTS.md "Final model").
+exp_id: FINAL_s1
+seed: 1
+frontend: {name: logspec}
+model: {name: resnet18, keep_maxpool: true}
+augment: {enabled: false}
