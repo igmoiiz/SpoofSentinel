@@ -73,3 +73,13 @@ def test_resume_continues_an_interrupted_run(fake_project):
     assert torch.load(run / "last.pt", map_location="cpu")["done"]
     assert train(load_config(resolved), run) == run  # already finished: no-op
     assert len((run / "log.csv").read_text().strip().splitlines()) == 4
+
+
+def test_save_atomic_replaces_and_leaves_no_temp(tmp_path):
+    from spoofsentinel.train import save_atomic
+
+    path = tmp_path / "last.pt"
+    save_atomic({"epoch": 1}, path)
+    save_atomic({"epoch": 2}, path)
+    assert torch.load(path)["epoch"] == 2
+    assert [p.name for p in tmp_path.iterdir()] == ["last.pt"]
