@@ -1,6 +1,8 @@
-"""torch Dataset: load (cache or raw) → optional trim → crop/pad → waveform augmentation."""
+"""torch Datasets: waveforms (cache or raw → optional trim → crop/pad → augmentation), or cached SSL features."""
 
 from __future__ import annotations
+
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -64,3 +66,28 @@ class SpoofDataset(Dataset):
             x = self.augment(x, rng)
         row = self.df.iloc[i]
         return torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32)), int(row.label), row.utt_id
+
+
+class SSLFeatureDataset(Dataset):
+    """Returns (features [layers, dim] float32, label int64, utt_id str) from spoofsentinel.ssl_extract's cache.
+
+    Rows are looked up by utt_id, so any subset or order of the split's manifest works.
+    """
+
+    def __init__(self, df: pd.DataFrame, cache_dir: str | Path, split: str):
+        self.df = df.reset_index(drop=True)
+        cache_dir = Path(cache_dir)
+        self.feats = np.load(cache_dir / f"{split}.npy", mmap_mode="r")
+        ids = pd.read_csv(cache_dir / f"{split}.ids.csv")["utt_id"]
+        rows = self.df["utt_id"].map(pd.Series(np.arange(len(ids)), index=ids))
+        if rows.isna().any():
+            raise KeyError(f"{int(rows.isna().sum())} utterances missing from the {split} SSL cache")
+        self.rows = rows.astype(int).to_numpy()
+
+    def __len__(self) -> int:
+        return len(self.df)
+
+    def __getitem__(self, i: int):
+        x = torch.from_numpy(np.asarray(self.feats[self.rows[i]], dtype=np.float32))
+        row = self.df.iloc[i]
+        return x, int(row.label), row.utt_id
