@@ -51,3 +51,25 @@ def test_warmup_then_cosine_reaches_zero():
         sched.step()
     assert lrs[0] == pytest.approx(0.1) and lrs[9] == pytest.approx(1.0)  # linear warmup
     assert lrs[10] == pytest.approx(1.0) and lrs[-1] < 0.01  # cosine down to ~0
+
+
+def test_resume_continues_an_interrupted_run(fake_project):
+    run = train(tiny_project(fake_project))
+    ck = torch.load(run / "last.pt", map_location="cpu")
+    assert ck["done"] and ck["epoch"] == 2
+
+    # Simulate a power cut after epoch 2 of a 3-epoch run.
+    ck.pop("done")
+    torch.save(ck, run / "last.pt")
+    resolved = run / "config.resolved.yaml"
+    cfg = yaml.safe_load(resolved.read_text(encoding="utf-8"))
+    cfg["train"]["max_epochs"] = 3
+    resolved.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+
+    assert train(load_config(resolved), run) == run
+    epochs = [r.split(",")[0] for r in (run / "log.csv").read_text().strip().splitlines()[1:]]
+    assert epochs == ["1", "2", "3"]
+    assert (run / "resumed.txt").is_file()
+    assert torch.load(run / "last.pt", map_location="cpu")["done"]
+    assert train(load_config(resolved), run) == run  # already finished: no-op
+    assert len((run / "log.csv").read_text().strip().splitlines()) == 4
