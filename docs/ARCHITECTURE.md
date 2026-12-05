@@ -149,7 +149,7 @@ Metrics, all computed from the score files:
 - No auth is needed for a course demo. Note this as a limitation.
 
 ### Inference
-- Same preprocessing as eval: decode → mono → 16 kHz → windows of 4 s with hop 2 s, repeat-padding the last window.
+- Same preprocessing as eval: decode → mono → 16 kHz → int16 precision (as in the waveform cache, D-32) → windows of 4 s with hop 2 s, repeat-padding the last window.
 - Run the batch through the model; the result is the mean of the window P(spoof) values.
 
 ### Containerisation and hosting

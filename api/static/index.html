@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpoofSentinel</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --ink:#1d1d1b; --muted:#66665f; --line:#deded8;
+          --real:#1f7a4d; --fake:#b3261e; --accent:#2b5fd9; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141413; --card:#1e1e1c; --ink:#ececea; --muted:#a3a39b; --line:#33332f;
+            --real:#4fbf87; --fake:#f07167; --accent:#7aa2ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:40px 16px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  label.drop { display:block; border:2px dashed var(--line); border-radius:10px; padding:28px 16px;
+               text-align:center; cursor:pointer; color:var(--muted); }
+  label.drop:focus-within, label.drop.over { border-color:var(--accent); color:var(--ink); }
+  input[type=file] { position:absolute; opacity:0; width:1px; height:1px; }
+  button { margin-top:16px; width:100%; padding:12px; border:0; border-radius:8px; font-size:1rem;
+           background:var(--accent); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  #result { margin-top:20px; }
+  .verdict { font-size:1.4rem; font-weight:600; }
+  .bar { position:relative; height:12px; border-radius:6px; margin:12px 0 4px;
+         background:linear-gradient(90deg, var(--real), var(--fake)); }
+  .marker { position:absolute; top:-5px; width:4px; height:22px; border-radius:2px;
+            background:var(--ink); transform:translateX(-2px); }
+  .thr { position:absolute; top:-3px; width:2px; height:18px; background:var(--card); opacity:.9; }
+  .scale { display:flex; justify-content:space-between; color:var(--muted); font-size:.85rem; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:4px 16px; margin:16px 0 0; font-size:.95rem; }
+  dt { color:var(--muted); }
+  dd { margin:0; font-variant-numeric:tabular-nums; }
+  svg { width:100%; height:60px; margin-top:12px; }
+  .err { color:var(--fake); }
+  footer { color:var(--muted); font-size:.85rem; margin-top:24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>SpoofSentinel</h1>
+  <p class="sub">Upload a speech clip (WAV, FLAC, OGG or MP3, up to 60 s) to check whether it is real or synthetic.</p>
+
+  <div class="card">
+    <form id="form">
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept=".wav,.flac,.ogg,.mp3,audio/*" required>
+        <span id="fname">Choose or drop an audio file</span>
+      </label>
+      <button id="go" type="submit" disabled>Analyse</button>
+    </form>
+    <div id="result" aria-live="polite"></div>
+  </div>
+
+  <footer id="info">Loading model info…</footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fileInput = $("file"), go = $("go"), result = $("result"), drop = $("drop");
+const pct = (x) => (100 * x).toFixed(1) + "%";
+
+fileInput.addEventListener("change", () => {
+  const f = fileInput.files[0];
+  $("fname").textContent = f ? f.name : "Choose or drop an audio file";
+  go.disabled = !f;
+});
+["dragover", "dragenter"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((e) => drop.addEventListener(e, () => drop.classList.remove("over")));
+drop.addEventListener("drop", (ev) => {
+  ev.preventDefault();
+  fileInput.files = ev.dataTransfer.files;
+  fileInput.dispatchEvent(new Event("change"));
+});
+
+function sparkline(scores, thr) {
+  if (scores.length < 2) return "";
+  const w = 600, h = 60, step = w / (scores.length - 1), y = (s) => h - s * h;
+  const pts = scores.map((s, i) => `${(i * step).toFixed(1)},${y(s).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="P(spoof) per 4-second window">
+    <line x1="0" x2="${w}" y1="${y(thr)}" y2="${y(thr)}" stroke="currentColor" stroke-dasharray="4 4" opacity=".4"/>
+    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+  </svg>`;
+}
+
+$("form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const body = new FormData();
+  body.append("file", fileInput.files[0]);
+  go.disabled = true;
+  result.innerHTML = "<p>Analysing…</p>";
+  try {
+    const r = await fetch("predict", { method: "POST", body });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.statusText);
+    const fake = d.label === "spoof";
+    result.innerHTML = `
+      <div class="verdict" style="color:var(${fake ? "--fake" : "--real"})">
+        ${fake ? "Likely synthetic (spoof)" : "Likely real (bona fide)"}</div>
+      <div class="bar"><span class="thr" style="left:${pct(d.threshold)}"></span>
+        <span class="marker" style="left:${pct(d.p_spoof)}"></span></div>
+      <div class="scale"><span>real</span><span>fake</span></div>
+      <dl>
+        <dt>P(spoof)</dt><dd>${d.p_spoof.toFixed(4)}</dd>
+        <dt>Threshold</dt><dd>${d.threshold.toFixed(4)}</dd>
+        <dt>Duration</dt><dd>${d.duration_s.toFixed(1)} s in ${d.n_windows} window(s)</dd>
+        <dt>Latency</dt><dd>${d.latency_ms.toFixed(0)} ms</dd>
+      </dl>
+      ${sparkline(d.window_scores, d.threshold)}`;
+  } catch (e) {
+    result.innerHTML = `<p class="err"></p>`;
+    result.firstChild.textContent = "Error: " + e.message;
+  } finally {
+    go.disabled = !fileInput.files[0];
+  }
+});
+
+fetch("model-info").then((r) => r.json()).then((m) => {
+  const eer = Object.entries(m.eer || {}).map(([k, v]) => `${k} ${pct(v)}`).join(", ");
+  $("info").textContent = `Model ${m.exp_id} (${m.model} + ${m.frontend})` + (eer ? ` · EER ${eer}` : "") +
+    ". A research demo: scores are not proof of authenticity.";
+}).catch(() => { $("info").textContent = ""; });
+</script>
+</body>
+</html>

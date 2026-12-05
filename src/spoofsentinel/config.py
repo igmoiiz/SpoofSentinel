@@ -104,6 +104,11 @@ def load_config(path: str | Path, overrides: Iterable[str | Path] = ()) -> Cfg:
     return _wrap(cfg)
 
 
+def read_resolved(path: str | Path) -> Cfg:
+    """A run's config.resolved.yaml as-is (already merged; no base.yaml needed, e.g. in api/model/)."""
+    return _wrap(_read_yaml(Path(path)))
+
+
 def save_config(cfg: Cfg | dict, path: str | Path) -> None:
     with open(path, "w", encoding="utf-8") as f:
         yaml.safe_dump(_plain(cfg), f, sort_keys=False)

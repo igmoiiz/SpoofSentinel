@@ -22,6 +22,7 @@ paths:
   cache: cache
   runs: runs
   reports: reports
+  api_model: api/model      # exported model served by the API (scripts/export_model.py)
 
 data:
   sample_rate: 16000
@@ -124,3 +125,9 @@ ssl:
   model_id: microsoft/wavlm-base   # fallback: facebook/wav2vec2-base
   pooling: mean_std
   head_hidden: 256
+
+api:                               # service settings (ARCHITECTURE.md §6); the model comes from paths.api_model
+  window_hop: 32000                # 2 s hop between 4 s (data.max_len) windows
+  max_upload_mb: 20                # larger → HTTP 413
+  max_seconds: 60                  # longer audio → HTTP 422
+  batch_size: 16                   # windows per forward pass
