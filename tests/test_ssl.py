@@ -76,3 +76,14 @@ def test_extract_cache_and_train(fake_project):
 
     run = train(cfg)
     assert (run / "best.pt").is_file() and (run / "log.csv").is_file()
+
+
+def test_feature_dataset_keeps_numeric_looking_ids(tmp_path):
+    import numpy as np
+    import pandas as pd
+
+    np.save(tmp_path / "itw.npy", np.arange(6, dtype=np.float16).reshape(3, 1, 2))
+    pd.DataFrame({"utt_id": ["0", "1", "2"]}).to_csv(tmp_path / "itw.ids.csv", index=False)
+    df = pd.DataFrame({"utt_id": ["2", "0"], "label": [1, 0]})  # as load_manifest returns: str ids
+    x, label, utt = SSLFeatureDataset(df, tmp_path, "itw")[0]
+    assert utt == "2" and label == 1 and x.flatten().tolist() == [4.0, 5.0]

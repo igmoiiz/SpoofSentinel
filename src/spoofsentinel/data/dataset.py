@@ -78,7 +78,7 @@ class SSLFeatureDataset(Dataset):
         self.df = df.reset_index(drop=True)
         cache_dir = Path(cache_dir)
         self.feats = np.load(cache_dir / f"{split}.npy", mmap_mode="r")
-        ids = pd.read_csv(cache_dir / f"{split}.ids.csv")["utt_id"]
+        ids = pd.read_csv(cache_dir / f"{split}.ids.csv", dtype={"utt_id": str})["utt_id"]  # ITW ids look numeric
         rows = self.df["utt_id"].map(pd.Series(np.arange(len(ids)), index=ids))
         if rows.isna().any():
             raise KeyError(f"{int(rows.isna().sum())} utterances missing from the {split} SSL cache")
