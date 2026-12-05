@@ -131,3 +131,13 @@ api:                               # service settings (ARCHITECTURE.md §6); the
   max_upload_mb: 20                # larger → HTTP 413
   max_seconds: 60                  # longer audio → HTTP 422
   batch_size: 16                   # windows per forward pass
+
+plots:                             # spoofsentinel.plots → reports/figures (reads reports/results/*.csv)
+  dpi: 150
+  groups:                          # grouped EER bar charts: figure name → experiment ids, in order
+    frontends: [E01, E02, E03]
+    architectures: [E01, E05, E13, E14]
+    regularisation: [E01, E06, E07a, E07b, E08a, E08b]
+    shortcut: [E01, E09b, E09a]
+    optimisation: [E10_lr1e-3, E10_lr3e-4, E10_lr1e-4, E10_lr3e-5, E11_sgd, E12_bs16, E12_bs64]
+  curves: [E07a, E07b]             # train vs dev loss curves (over/underfitting)
