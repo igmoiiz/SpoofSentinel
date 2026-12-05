@@ -7,13 +7,8 @@ RawBoost-lite is a simplified re-implementation of the idea in Tak et al. 2022
 
 from __future__ import annotations
 
-from typing import Callable
-
 import numpy as np
 from scipy.signal import firwin, lfilter
-
-Aug = Callable[[np.ndarray, np.random.Generator], np.ndarray]
-
 
 def _power(x: np.ndarray) -> float:
     return float(np.mean(x**2) + 1e-12)
@@ -70,15 +65,17 @@ def rawboost_lite(x: np.ndarray, rng: np.random.Generator, cfg) -> np.ndarray:
     return y.astype(np.float32)
 
 
-def build_waveform_augment(aug_cfg) -> Aug | None:
-    """Return a callable applying each enabled augmentation with its probability p, or None."""
-    if not aug_cfg.get("enabled", False):
-        return None
-    g, nz, rb = aug_cfg["gain"], aug_cfg["noise"], aug_cfg["rawboost"]
-    if aug_cfg.get("codec", {}).get("p", 0) > 0:
-        raise NotImplementedError("codec augmentation was dropped (D-13)")
+class WaveformAugment:
+    """Applies each enabled augmentation with its probability p.
 
-    def apply(x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    A class rather than a closure so DataLoader workers can pickle it (Windows spawns workers).
+    """
+
+    def __init__(self, aug_cfg):
+        self.gain, self.noise, self.rawboost = aug_cfg["gain"], aug_cfg["noise"], aug_cfg["rawboost"]
+
+    def __call__(self, x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        g, nz, rb = self.gain, self.noise, self.rawboost
         if rb["p"] > 0 and rng.random() < rb["p"]:
             x = rawboost_lite(x, rng, rb)
         if nz["p"] > 0 and rng.random() < nz["p"]:
@@ -87,4 +84,11 @@ def build_waveform_augment(aug_cfg) -> Aug | None:
             x = gain(x, rng, g["db"])
         return np.clip(x, -1.0, 1.0).astype(np.float32)
 
-    return apply
+
+def build_waveform_augment(aug_cfg) -> WaveformAugment | None:
+    """The waveform augmentation for the train split, or None when augmentation is off."""
+    if not aug_cfg.get("enabled", False):
+        return None
+    if aug_cfg.get("codec", {}).get("p", 0) > 0:
+        raise NotImplementedError("codec augmentation was dropped (D-13)")
+    return WaveformAugment(aug_cfg)
