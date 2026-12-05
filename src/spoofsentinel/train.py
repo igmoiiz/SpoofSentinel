@@ -1,6 +1,7 @@
 """Training loop: train on `train`, select on `dev` EER, save everything needed to reproduce.
 
     python -m spoofsentinel.train --cfg configs/experiments/E01.yaml [--override configs/smoke.yaml]
+    python -m spoofsentinel.train --resume runs/<run_id>     # continue after a crash or power cut
 
 Outputs go to runs/<exp_id>_<model>_<frontend>_<YYYYmmdd-HHMM>/ (ARCHITECTURE.md §4).
 Only dev is used here; eval and In-the-Wild are never touched (CLAUDE.md rule 5).
@@ -153,12 +154,19 @@ def score(model, loader, device) -> dict:
 # ---------------------------------------------------------------- main
 
 
-def train(cfg) -> Path:
+def train(cfg, run: Path | None = None) -> Path:
+    """Train a new run, or continue `run` from its last.pt (same config, same run folder).
+
+    A resumed run restores model, optimizer, scheduler and early-stopping state, but not the
+    RNG or data-loader position, so it is not bit-identical to an uninterrupted run (D-31).
+    """
     set_seed(cfg.seed, cfg.deterministic)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    run = make_run_dir(cfg)
-    save_provenance(run, cfg)
-    log.info("run dir: %s (device %s)", run, device)
+    resume = run is not None
+    if not resume:
+        run = make_run_dir(cfg)
+        save_provenance(run, cfg)
+    log.info("run dir: %s (device %s%s)", run, device, ", resuming" if resume else "")
 
     root = cfg._meta.project_root
     tr = load_manifest(cfg.paths.manifests, "train", root)
@@ -179,11 +187,29 @@ def train(cfg) -> Path:
     t = cfg.train
     sched = build_scheduler(opt, cfg.sched, len(train_dl), t.max_epochs)
 
-    best_eer, best_epoch, bad = float("inf"), -1, 0
+    start, best_eer, best_epoch, bad, rows = 1, float("inf"), -1, 0, []
+    if resume:
+        ck = torch.load(run / "last.pt", map_location=device, weights_only=True)
+        if ck.get("done"):
+            log.info("training already finished at epoch %d", ck["epoch"])
+            return run
+        if "opt" not in ck:
+            raise ValueError(f"{run / 'last.pt'} predates resume support; start a new run")
+        model.load_state_dict(ck["model"])
+        opt.load_state_dict(ck["opt"])
+        sched.load_state_dict(ck["sched"])
+        start, best_eer, best_epoch, bad = ck["epoch"] + 1, ck["best_eer"], ck["best_epoch"], ck["bad"]
+        with open(run / "log.csv", newline="", encoding="utf-8") as f:
+            rows = [r for r in list(csv.reader(f))[1:] if int(r[0]) < start]
+        with open(run / "resumed.txt", "a", encoding="utf-8") as f:
+            f.write(f"{datetime.now():%Y-%m-%d %H:%M} epoch {start} git {_git('rev-parse', 'HEAD')}\n")
+
+    state = {}
     with open(run / "log.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["epoch", "train_loss", "train_acc", "dev_loss", "dev_eer", "dev_acc", "lr", "train_s", "dev_s"])
-        for epoch in range(1, t.max_epochs + 1):
+        w.writerows(rows)
+        for epoch in range(start, t.max_epochs + 1):
             t0 = time.time()
             lr = opt.param_groups[0]["lr"]
             tr_loss, tr_acc = train_epoch(model, train_dl, loss_fn, opt, sched, device, t.grad_clip)
@@ -198,29 +224,37 @@ def train(cfg) -> Path:
             log.info("epoch %d  train_loss %.4f  dev_loss %.4f  dev_EER %.2f%%  train %.0fs  dev %.0fs",
                      epoch, tr_loss, dev["loss"], 100 * eer, train_s, dev_s)
 
-            state = {"model": model.state_dict(), "epoch": epoch, "dev_eer": eer}
-            torch.save(state, run / "last.pt")
+            weights = {"model": model.state_dict(), "epoch": epoch, "dev_eer": eer}
             if eer < best_eer:
                 best_eer, best_epoch, bad = eer, epoch, 0
-                torch.save(state, run / "best.pt")
+                torch.save(weights, run / "best.pt")
                 (run / "dev_threshold.json").write_text(json.dumps(
                     {"threshold": thr, "dev_eer": eer, "epoch": epoch}, indent=2))
             else:
                 bad += 1
-                if t.early_stop_patience and bad >= t.early_stop_patience:
-                    log.info("early stop: no dev EER improvement for %d epochs", bad)
-                    break
+            state = {**weights, "opt": opt.state_dict(), "sched": sched.state_dict(),
+                     "best_eer": best_eer, "best_epoch": best_epoch, "bad": bad}
+            torch.save(state, run / "last.pt")
+            if t.early_stop_patience and bad >= t.early_stop_patience:
+                log.info("early stop: no dev EER improvement for %d epochs", bad)
+                break
+    torch.save({**state, "done": True}, run / "last.pt")
     log.info("best dev EER %.2f%% at epoch %d", 100 * best_eer, best_epoch)
     return run
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cfg", required=True)
-    ap.add_argument("--override", nargs="*", default=[], help="extra yaml files merged on top")
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--cfg")
+    src.add_argument("--resume", type=Path, help="run folder to continue from its last.pt")
+    ap.add_argument("--override", nargs="*", default=[], help="extra yaml files merged on top (new runs only)")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    train(load_config(args.cfg, args.override))
+    if args.resume:
+        train(load_config(args.resume / "config.resolved.yaml"), args.resume)
+    else:
+        train(load_config(args.cfg, args.override))
 
 
 if __name__ == "__main__":
