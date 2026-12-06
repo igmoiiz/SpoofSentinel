@@ -1,0 +1,9 @@
+# Render Blueprint: free web service built from api/Dockerfile (README "Deploy on Render").
+services:
+  - type: web
+    name: spoofsentinel
+    runtime: docker
+    plan: free
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
