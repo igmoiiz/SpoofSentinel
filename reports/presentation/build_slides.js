@@ -319,7 +319,7 @@ s = content("Deployment", "Deployed as a REST API with a plain-language demo pag
   "Live demo goes here. Upload a fake evaluation clip, then a real In-the-Wild clip that the model gets wrong, and point to the reliability table on the page: it states the app's real accuracy, including where it fails.");
 image(s, path.join(FIG, "api_demo.png"), M, 1.4, 5.8, 5.35, "demo screenshot");
 bullets(s, ["FastAPI: /predict, /model-info, /health and the demo page",
-  "Same preprocessing as evaluation; 4 s windows, 2 s hop, mean score", "CPU Docker image; free Render deployment; model on the Hugging Face Hub",
+  "Same preprocessing as evaluation; 4 s windows, 2 s hop, mean score", "Live at spoofsentinel.onrender.com (CPU Docker image on Render); model on the Hugging Face Hub",
   `Automated tests: ${pytest}; CI runs tests and the Docker build on every PR`, "Uploads are processed in memory and never stored"], 6.9, 1.6, 5.83, 5.0, 16);
 
 // ------------------------------------------------------------------ 16. conclusions
@@ -352,7 +352,7 @@ s.addText("Thank you. Questions?", { placeholder: "title" });
     T(s, n, { x: M + i * 4.1, y: 4.4, w: 3.8, h: 0.45, fontSize: 18, bold: true, color: "FFFFFF", objectName: `${n} name` });
     T(s, d, { x: M + i * 4.1, y: 4.9, w: 3.8, h: 1.2, fontSize: 13, color: "B9B4AA", valign: "top", objectName: `${n} role` });
   });
-T(s, "github.com/igmoiiz/SpoofSentinel · huggingface.co/igmoiiz/SpoofSentinel", { x: M, y: 6.55, w: 11, h: 0.4, fontSize: 13, color: "B9B4AA", objectName: "links" });
+T(s, "spoofsentinel.onrender.com · github.com/igmoiiz/SpoofSentinel · huggingface.co/igmoiiz/SpoofSentinel", { x: M, y: 6.55, w: 11, h: 0.4, fontSize: 13, color: "B9B4AA", objectName: "links" });
 s.addNotes("Each member summarises their own part in one sentence, then open the floor for questions.");
 
 // ------------------------------------------------------------------ write

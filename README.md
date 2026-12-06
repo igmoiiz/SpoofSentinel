@@ -2,6 +2,8 @@
 
 Generalizable audio deepfake detection against unseen synthesis attacks. CS455 Deep Learning, Fall 2026.
 
+**Live demo:** https://spoofsentinel.onrender.com (free tier: the first request after 15 min idle takes about a minute) · **Model:** https://huggingface.co/igmoiiz/SpoofSentinel
+
 Start with `CLAUDE.md`, then the `docs/` folder in the order listed there.
 
 ## Quick start
