@@ -7,3 +7,4 @@ services:
     dockerfilePath: ./api/Dockerfile
     dockerContext: .
     healthCheckPath: /health
+    autoDeployTrigger: checksPass   # deploy main only after GitHub CI passes

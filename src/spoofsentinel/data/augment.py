@@ -10,6 +10,7 @@ from __future__ import annotations
 import numpy as np
 from scipy.signal import firwin, lfilter
 
+
 def _power(x: np.ndarray) -> float:
     return float(np.mean(x**2) + 1e-12)
 
