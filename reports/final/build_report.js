@@ -80,11 +80,6 @@ function runs(text, base = {}) {
 const P = (text, opts = {}) => new Paragraph({
   children: runs(text), alignment: AlignmentType.JUSTIFIED, spacing: { after: 120, line: 300 }, ...opts,
 });
-// Visible placeholder for parts that wait on runs still in progress. Removed once the numbers exist.
-const TODO = (text) => new Paragraph({
-  children: [new TextRun({ text: `[To be completed: ${text}]`, italics: true, highlight: "yellow" })],
-  spacing: { after: 120 },
-});
 const H1 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(t)] });
 const H2 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(t)] });
 const bullet = (t) => new Paragraph({
@@ -344,6 +339,7 @@ add(H1("5. Deployment"),
     "docker run -p 8000:7860 spoofsentinel", "curl -F \"file=@clip.wav\" http://localhost:8000/predict"]
     .map((c) => new Paragraph({ children: [new TextRun({ text: c, font: "Consolas", size: 19 })], spacing: { after: 40 }, indent: { left: 400 } })),
   P("The demo page is then available at http://localhost:8000 and interactive API documentation at /docs. The service has no authentication. That is acceptable for a course demonstration but would need to change before any public deployment."),
+  P("The trained checkpoint is also published on the Hugging Face Hub (huggingface.co/igmoiiz/SpoofSentinel) together with the code. The repository includes a Render Blueprint (`render.yaml`) that deploys the same image as a free web service: a build from a fresh clone downloads the checkpoint from the Hub at a pinned revision and verifies its SHA-256 checksum before the image is assembled."),
 );
 
 // 6. Discussion
@@ -376,11 +372,11 @@ add(H1("7. Conclusion and Future Work"),
 
 // 8. Contributions
 add(H1("8. Member Contributions"),
-  TODO("Each member's contribution: to be confirmed by the group."),
   table(["Member", "Registration No.", "Contribution"],
-    [["Abdul Moaiz", "233507", "[to be confirmed]"], ["Abdullah Nadeem", "233577", "[to be confirmed]"],
-     ["Shah Abdullah", "233585", "[to be confirmed]"]],
-    [2200, 1700, 5100], "Division of work"),
+    [["Abdul Moaiz", "233507", "Research question and experiment design; model architectures and the training pipeline; the from-scratch experiments (Stages A-E) and the final-model selection; analysis of the generalisation gap and the silence shortcut; the Hugging Face model release; technical supervision of the group."],
+     ["Abdullah Nadeem", "233577", "Literature review and related work; dataset acquisition and verification (ASVspoof 2019 LA and In-the-Wild downloads, licences, class counts checked against the EDA); exploratory data analysis write-up; independently reproducing the results table and figures from the saved runs; references, editing and proofreading of both reports."],
+     ["Shah Abdullah", "233585", "Deployment and testing: the FastAPI service's demo page and the Docker image testing; deploying the API on Render; testing the live system with the group's own recordings and online clips; running and extending the automated test suite; presentation slides and the demo video."]],
+    [2000, 1500, 5500], "Division of work"),
 );
 
 // References (IEEE), same list as the proposal
