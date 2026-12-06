@@ -57,6 +57,11 @@ const seedStat = (split) => {
 const ms = (split, d = 2) => `${seedStat(split).mean.toFixed(d)} ± ${seedStat(split).std.toFixed(d)}%`;
 const scratch = summary.filter((r) => r.model !== "ssl_head");
 const nTrained = summary.filter((r) => r.eval_only === "False").length;
+const median = (xs) => { const v = [...xs].sort((a, b) => a - b); const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+const silence = readCsv(path.join(EDA, "silence_per_utt.csv"));
+const cropShare = (split, label) => (100 * median(silence.filter((r) => r.split === split && r.label === String(label))
+  .map((r) => Number(r.lead_share_of_eval_crop)))).toFixed(1);
+const readText = (f) => fs.readFileSync(path.join(ROOT, f), "utf8").trim();
 const testCount = (() => {
   const files = fs.readdirSync(path.join(ROOT, "tests")).filter((f) => f.startsWith("test_"));
   return files.reduce((n, f) => n + (fs.readFileSync(path.join(ROOT, "tests", f), "utf8").match(/^def test_/gm) || []).length, 0);
@@ -206,6 +211,7 @@ add(H1("2. Data and Preprocessing"),
     [1200, 2900, 1500, 1500, 1800], "Dataset splits (counts computed from the protocol and metadata files)"),
   P("Every file is decoded once, converted to 16 kHz mono and stored as 16-bit integers in a memory-mapped cache, which removed audio decoding from the training loop. During training each utterance is randomly cropped or repeat-padded to 4 s; at test time we take the first 4 s. Class imbalance is handled with a class-weighted cross-entropy loss whose weights are inversely proportional to the class frequencies of the training set."),
   P("The exploratory analysis in Phase 1 measured leading silence with an energy-based detector. The median leading silence of bona fide files is 0.73 s in both train and eval, whereas spoofed files have 0.34 s in train and only 0.03 s in eval. In ITW the pattern reverses: bona fide files have none and spoofed files 0.23 s. A model that learns \"long leading silence means bona fide\" would therefore look excellent on the eval partition and fail on ITW. Section 4.3 tests this directly."),
+  P(`Our test-time crop makes this cue larger. Because dev, eval and ITW files are scored on their first 4 s, the leading silence of a file fills a median ${cropShare("eval", 0)}% of the model's input for bona fide eval files but only ${cropShare("eval", 1)}% for spoofed ones; in ITW the order is reversed (${cropShare("itw", 0)}% for bona fide, ${cropShare("itw", 1)}% for spoof). These shares are computed on the same 1,000-file-per-class samples as the silence figure.`),
   ...figure(EDA, "silence.png", 520, "Leading and trailing silence per split and class (EDA, Phase 1)."),
 );
 
@@ -323,6 +329,15 @@ add(H2("4.8 Per-attack analysis"),
   ...figure(FIG, "per_attack_heatmap.png", 600, "Per-attack EER (%) on the evaluation partition for every run."),
 );
 
+const fail = readCsv(path.join(FIG, `failures_itw_${R(SERVED).run.split("_20")[0]}.csv`));
+const itwScores = readCsv(path.join(runDir(SERVED), "scores_itw.csv"));
+const itwBona = itwScores.filter((r) => r.label === "0");
+const saturated = itwBona.filter((r) => Number(r.score) >= 0.9999).length;
+add(H2("4.9 Failure analysis"),
+  P(`Fig. ${fig + 1} shows the deployed model's most confident mistakes on ITW: the ${fail.filter((r) => r.label === "0").length} bona fide recordings it scored highest and the ${fail.filter((r) => r.label === "1").length} spoofed recordings it scored lowest, each as the log spectrogram of the 4 s window the model saw. The bona fide errors are not rare edge cases. ${saturated.toLocaleString("en-US")} of the ${itwBona.length.toLocaleString("en-US")} genuine ITW recordings (${(100 * saturated / itwBona.length).toFixed(1)}%) receive a P(spoof) of at least 0.9999, so the bona fide examples in the figure are effectively arbitrary members of a very large tied group. By visual inspection, these genuine clips begin with speech in the first frame, with no leading silence, and show dense, broadband energy typical of compressed internet audio. The spoofed clips that pass as genuine show the opposite pattern: pauses between words, a steady background-noise floor and band-limited energy. This matches the silence and channel cues identified in Section 4.3. The model appears to rely on recording conditions rather than on evidence of synthesis, which explains why its ITW errors run in both directions.`),
+  ...figure(FIG, `failures_itw_${R(SERVED).run.split("_20")[0]}.png`, 620, "Most confident wrong ITW predictions of the deployed model (top: bona fide flagged as spoof; bottom: spoof passed as bona fide), first 4 s, log spectrogram."),
+);
+
 // 5. Deployment
 add(H1("5. Deployment"),
   P("The selected model, seed 7 of the final configuration (Section 4.7), is served by a FastAPI application. `scripts/export_model.py` copies a finished run (checkpoint, resolved configuration, development threshold and metrics) into `api/model/` and writes a model card. The service loads the model once at start-up and exposes four endpoints:"),
@@ -334,6 +349,11 @@ add(H1("5. Deployment"),
     [1000, 1600, 6400], "REST endpoints"),
   P("Inference repeats the evaluation preprocessing exactly: decoding, mono conversion, resampling to 16 kHz and rounding to 16-bit precision. The last step matters because the model only ever saw 16-bit audio. On one ITW clip stored as 32-bit float, skipping it changed the score from 0.98 to 0.87. Clips longer than 4 s are split into 4 s windows with a 2 s hop, and the clip score is the mean window score. Uploads are decoded in memory and never written to disk. Files over 20 MB are rejected with HTTP 413, undecodable files with 415, and audio longer than 60 s with 422."),
   P(`**Testing.** The repository has ${testCount} automated test functions (pytest), covering configuration, audio processing, the waveform cache, manifests, the dataset, front-ends, models, metrics, training and resumption, evaluation, the results scripts and the API. The API tests use FastAPI's test client on a small randomly initialised model and check every endpoint, multi-window audio, resampling, the threshold override and each error code. We also checked the running service against the offline evaluation: for evaluation and ITW clips no longer than one window, the API returns exactly the scores in the run's score files.`),
+  P(`The full suite currently reports: ${readText("reports/figures/pytest_summary.txt")}. Fig. ${fig + 1} shows the demo page after uploading a 6.7 s spoofed evaluation clip (attack A14), which the service split into three windows. The same clip sent with curl returns the following JSON, recorded from the running service:`),
+  ...readText("reports/figures/api_curl_example.txt").split(/\r?\n/).map((c) => new Paragraph({
+    children: [new TextRun({ text: c, font: "Consolas", size: 17 })], spacing: { after: 0, line: 240 }, indent: { left: 400 } })),
+  new Paragraph({ spacing: { after: 120 }, children: [] }),
+  ...figure(FIG, "api_demo.png", 330, "The demo page after scoring a spoofed evaluation clip (local deployment)."),
   P("**Running it.** The service is packaged as a CPU-only Docker image (Python 3.11 slim, pinned package versions, non-root user):"),
   ...["python scripts/export_model.py --run runs/<run_id>", "docker build -f api/Dockerfile -t spoofsentinel .",
     "docker run -p 8000:7860 spoofsentinel", "curl -F \"file=@clip.wav\" http://localhost:8000/predict"]
