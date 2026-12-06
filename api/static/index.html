@@ -4,258 +4,207 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SpoofSentinel</title>
-<meta name="description" content="Audio deepfake detection demo: is this voice real or synthetic?">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z' fill='%236d5dfc'/%3E%3Cpath d='M10 16h2l2-5 4 10 2-5h2' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="description" content="Audio deepfake detection demo: bona fide vs. spoofed speech.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
 <style>
   :root {
-    --bg:#f4f4f8; --bg2:#e9e8f4; --card:rgba(255,255,255,.78); --card-solid:#fff;
-    --ink:#16151f; --muted:#5f5d72; --line:rgba(22,21,31,.10);
-    --accent:#6d5dfc; --accent2:#18b6d6; --real:#12945f; --fake:#d93a4a;
-    --real-soft:rgba(18,148,95,.12); --fake-soft:rgba(217,58,74,.12);
-    --shadow:0 1px 2px rgba(22,21,31,.05), 0 12px 40px -12px rgba(40,30,120,.18);
-    --mono:ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+    /* Type: major third (1.25) from a 17px serif body. */
+    --serif: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif;
+    --mono:  "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    --step--2: .68rem; --step--1: .85rem; --step-0: 1.0625rem;
+    --step-1: 1.328rem; --step-2: 1.66rem; --step-3: 2.075rem;
+
+    /* Space: 4px base. */
+    --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem; --s8: 4.5rem;
+
+    /* Colour: warm paper and ink, plus one semantic pair (Okabe–Ito blue / vermilion,
+       darkened for text contrast). There is no other hue; actions use the ink colour. */
+    --paper: #faf8f3; --ink: #1b1a17; --ink-2: #4a463e; --ink-3: #6f6a60; --line: #d8d2c4; --wash: #f1ede4;
+    --real: #0a62a3; --spoof: #b04600;
+    --real-tint: rgba(10, 98, 163, .08); --spoof-tint: rgba(176, 70, 0, .08);
+
+    --radius: 2px;
+    --dur-fast: 120ms; --dur: 220ms; --ease: cubic-bezier(.2, 0, 0, 1);
+    color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg:#0b0b12; --bg2:#141326; --card:rgba(24,23,38,.72); --card-solid:#18172a;
-      --ink:#ecebf5; --muted:#9a98b3; --line:rgba(236,235,245,.09);
-      --accent:#8b7dff; --accent2:#3fd0ec; --real:#3ddc97; --fake:#ff6b7a;
-      --real-soft:rgba(61,220,151,.12); --fake-soft:rgba(255,107,122,.12);
-      --shadow:0 1px 2px rgba(0,0,0,.3), 0 20px 50px -20px rgba(0,0,0,.7);
+      --paper: #17160f; --ink: #ebe7dc; --ink-2: #bdb7aa; --ink-3: #958f82; --line: #3a372e; --wash: #201f18;
+      --real: #5aaee6; --spoof: #ef8a4c;
+      --real-tint: rgba(90, 174, 230, .10); --spoof-tint: rgba(239, 138, 76, .10);
     }
   }
-  * { box-sizing:border-box; }
-  html { -webkit-text-size-adjust:100%; }
-  body {
-    margin:0; min-height:100vh; color:var(--ink); background:var(--bg);
-    font:16px/1.55 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    -webkit-font-smoothing:antialiased; overflow-x:hidden;
-  }
-  /* Ambient background: two slow-drifting colour blobs and a faint grid. */
-  .ambient { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none;
-             background:radial-gradient(1200px 600px at 50% -10%, var(--bg2), transparent 70%); }
-  .ambient::before, .ambient::after {
-    content:""; position:absolute; width:520px; height:520px; border-radius:50%;
-    filter:blur(90px); opacity:.35; animation:drift 22s ease-in-out infinite alternate;
-  }
-  .ambient::before { background:var(--accent); top:-160px; left:-120px; }
-  .ambient::after { background:var(--accent2); bottom:-200px; right:-140px; animation-delay:-11s; }
-  .grid { position:absolute; inset:0; opacity:.5;
-          background-image:linear-gradient(var(--line) 1px, transparent 1px),
-                           linear-gradient(90deg, var(--line) 1px, transparent 1px);
-          background-size:44px 44px;
-          mask-image:radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%);
-          -webkit-mask-image:radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%); }
-  @keyframes drift { to { transform:translate(120px, 80px) scale(1.15); } }
 
-  main { max-width:720px; margin:0 auto; padding:56px 16px 40px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 400 var(--step-0)/1.6 var(--serif); font-optical-sizing: auto;
+         -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  main { max-width: 46rem; margin: 0 auto; padding: var(--s8) var(--s4) var(--s7); }
+  ::selection { background: var(--ink); color: var(--paper); }
 
-  header { text-align:center; margin-bottom:32px; }
-  .brand { display:inline-flex; align-items:center; gap:10px; font-weight:700; letter-spacing:-.01em;
-           padding:6px 14px 6px 8px; border:1px solid var(--line); border-radius:999px;
-           background:var(--card); backdrop-filter:blur(10px); font-size:.9rem; }
-  .brand svg { width:24px; height:24px; }
-  .live { width:8px; height:8px; border-radius:50%; background:var(--muted); margin-left:4px;
-          transition:background .3s; }
-  .live.on { background:var(--real); box-shadow:0 0 0 0 var(--real); animation:ping 2s infinite; }
-  @keyframes ping { 70% { box-shadow:0 0 0 7px transparent; } 100% { box-shadow:0 0 0 0 transparent; } }
-  h1 { font-size:clamp(2rem, 6vw, 3rem); line-height:1.1; letter-spacing:-.03em; margin:20px 0 12px; }
-  h1 span { background:linear-gradient(100deg, var(--accent), var(--accent2));
-            -webkit-background-clip:text; background-clip:text; color:transparent; }
-  p.sub { color:var(--muted); margin:0 auto; max-width:480px; }
+  .mono, .label { font-family: var(--mono); }
+  .label { font-size: var(--step--2); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
 
-  /* Idle "equaliser" under the heading. */
-  .eq { display:flex; justify-content:center; align-items:center; gap:4px; height:36px; margin:24px 0 0; }
-  .eq i { width:4px; border-radius:2px; height:30%;
-          background:linear-gradient(var(--accent), var(--accent2));
-          animation:eq 1.4s ease-in-out infinite; }
-  @keyframes eq { 50% { height:100%; } }
+  /* Title block */
+  header { padding-bottom: var(--s5); border-bottom: 1px solid var(--ink); }
+  h1 { font-size: var(--step-3); font-weight: 600; line-height: 1.15; letter-spacing: -.01em; margin: var(--s2) 0 var(--s3); }
+  .byline { margin: 0; color: var(--ink-2); font-size: var(--step--1); }
+  .status { display: inline-flex; align-items: center; gap: var(--s2); }
+  .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); }
+  .status.ok::before { background: var(--real); }
 
-  .card { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:20px;
-          box-shadow:var(--shadow); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
+  .abstract { margin: var(--s5) 0 0; color: var(--ink-2); }
+  .abstract b { color: var(--ink); font-weight: 600; font-variant: small-caps; letter-spacing: .03em; margin-right: var(--s1); }
 
-  label.drop {
-    position:relative; display:flex; flex-direction:column; align-items:center; gap:10px;
-    border:1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); border-radius:14px;
-    padding:36px 16px; text-align:center; cursor:pointer; color:var(--muted);
-    transition:border-color .2s, background .2s, transform .2s;
-  }
-  label.drop:hover, label.drop:focus-within, label.drop.over {
-    border-color:var(--accent); color:var(--ink);
-    background:color-mix(in srgb, var(--accent) 7%, transparent);
-  }
-  label.drop.over { transform:scale(1.01); }
-  .drop .icon { width:52px; height:52px; border-radius:14px; display:grid; place-items:center;
-                background:linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff;
-                box-shadow:0 8px 24px -8px var(--accent); transition:transform .3s; }
-  label.drop:hover .icon { transform:translateY(-3px) rotate(-4deg); }
-  .drop strong { color:var(--ink); font-weight:600; }
-  .drop small { font-size:.82rem; }
-  input[type=file] { position:absolute; opacity:0; width:1px; height:1px; }
+  h2 { font-size: var(--step-1); font-weight: 600; margin: var(--s7) 0 var(--s4); display: flex; gap: var(--s3); align-items: baseline; }
+  h2 .num { font-family: var(--mono); font-size: var(--step--1); font-weight: 500; color: var(--ink-3); }
 
-  /* Selected-file panel: name, size, playable waveform. */
-  .file { display:none; margin-top:16px; padding:14px; border-radius:14px;
-          border:1px solid var(--line); background:var(--card-solid); animation:rise .35s ease both; }
-  .file.show { display:block; }
-  .file-row { display:flex; align-items:center; gap:12px; }
-  .play { flex:none; width:40px; height:40px; border-radius:50%; border:0; cursor:pointer;
-          display:grid; place-items:center; color:#fff; background:var(--accent);
-          transition:transform .15s, filter .15s; }
-  .play:hover { transform:scale(1.06); filter:brightness(1.1); }
-  .play:disabled { opacity:.4; cursor:default; transform:none; }
-  .file-meta { min-width:0; flex:1; }
-  .file-name { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .file-sub { color:var(--muted); font-size:.82rem; font-family:var(--mono); }
-  .wave { position:relative; margin-top:12px; height:64px; cursor:pointer; }
-  .wave canvas { width:100%; height:100%; display:block; }
-  .scan { position:absolute; inset:0; border-radius:8px; pointer-events:none; opacity:0;
-          background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent2) 35%, transparent), transparent);
-          background-size:35% 100%; background-repeat:no-repeat; }
-  .busy .scan { opacity:1; animation:scan 1.1s linear infinite; }
-  @keyframes scan { from { background-position:-40% 0; } to { background-position:140% 0; } }
+  /* Input */
+  label.drop { display: block; border: 1px dashed var(--ink-3); border-radius: var(--radius);
+               padding: var(--s6) var(--s4); text-align: center; cursor: pointer; color: var(--ink-2);
+               transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+  label.drop:hover, label.drop.over { background: var(--wash); border-color: var(--ink); }
+  label.drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+  label.drop u { color: var(--ink); text-underline-offset: 3px; }
+  label.drop small { display: block; margin-top: var(--s1); font: var(--step--1) var(--mono); color: var(--ink-3); }
+  input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
 
-  button.go {
-    margin-top:16px; width:100%; padding:14px; border:0; border-radius:12px;
-    font:inherit; font-weight:600; font-size:1rem; color:#fff; cursor:pointer; position:relative; overflow:hidden;
-    background:linear-gradient(100deg, var(--accent), var(--accent2));
-    box-shadow:0 10px 30px -12px var(--accent); transition:transform .15s, box-shadow .2s, opacity .2s;
-    display:flex; align-items:center; justify-content:center; gap:10px;
-  }
-  button.go:hover:not(:disabled) { transform:translateY(-1px); box-shadow:0 14px 34px -12px var(--accent); }
-  button.go:active:not(:disabled) { transform:translateY(0); }
-  button.go:disabled { opacity:.45; cursor:default; box-shadow:none; }
-  .spin { width:16px; height:16px; border-radius:50%; border:2px solid rgba(255,255,255,.4);
-          border-top-color:#fff; animation:rot .7s linear infinite; display:none; }
-  .busy .spin { display:block; }
-  @keyframes rot { to { transform:rotate(360deg); } }
+  .clip { display: none; margin-top: var(--s4); }
+  .clip.show { display: block; }
+  .clip-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); }
+  .clip-name { font-family: var(--mono); font-size: var(--step--1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clip-meta { font-family: var(--mono); font-size: var(--step--1); color: var(--ink-3); white-space: nowrap; }
+  .wave { position: relative; height: 56px; margin-top: var(--s2); border-bottom: 1px solid var(--line); cursor: pointer; }
+  .wave canvas { width: 100%; height: 100%; display: block; }
+  .progress { position: absolute; left: 0; bottom: -1px; height: 1px; width: 0; background: var(--ink); }
+  .busy .progress { width: 30%; animation: slide 1.2s var(--ease) infinite; }
+  @keyframes slide { from { left: -30%; } to { left: 100%; } }
 
-  /* Result */
-  #result:empty { display:none; }
-  #result { margin-top:20px; }
-  .res { animation:rise .45s cubic-bezier(.2,.8,.2,1) both; }
-  @keyframes rise { from { opacity:0; transform:translateY(10px); } }
-  .verdict { display:flex; align-items:center; gap:20px; padding:18px; border-radius:16px;
-             background:var(--tone-soft); border:1px solid color-mix(in srgb, var(--tone) 30%, transparent); }
-  .gauge { flex:none; position:relative; width:112px; height:112px; }
-  .gauge svg { width:100%; height:100%; transform:rotate(-90deg); }
-  .gauge .track { stroke:var(--line); }
-  .gauge .val { stroke:var(--tone); stroke-linecap:round; transition:stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1); }
-  .gauge .thr { stroke:var(--ink); opacity:.55; }
-  .gauge b { position:absolute; inset:0; display:grid; place-content:center; text-align:center;
-             font:700 1.5rem/1 var(--mono); letter-spacing:-.03em; }
-  .gauge b small { display:block; margin-top:4px; font-size:.62rem; font-weight:500; color:var(--muted);
-                   letter-spacing:.04em; text-transform:uppercase; }
-  .tag { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px;
-         font-size:.75rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase;
-         color:var(--tone); background:color-mix(in srgb, var(--tone) 14%, transparent); }
-  .verdict h2 { margin:8px 0 4px; font-size:1.35rem; letter-spacing:-.02em; color:var(--tone); }
-  .verdict p { margin:0; color:var(--muted); font-size:.92rem; }
+  .actions { display: flex; gap: var(--s3); margin-top: var(--s4); }
+  button { font: 500 var(--step--1)/1 var(--mono); letter-spacing: .02em; padding: var(--s3) var(--s5);
+           border-radius: var(--radius); cursor: pointer; border: 1px solid var(--ink);
+           transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { cursor: default; opacity: .4; }
+  .primary { background: var(--ink); color: var(--paper); flex: 1; }
+  .primary:hover:not(:disabled) { background: var(--ink-2); border-color: var(--ink-2); }
+  .primary[aria-busy=true] { opacity: 1; background: var(--ink-2); border-color: var(--ink-2); }
+  .secondary { background: transparent; color: var(--ink); min-width: 6.5rem; }
+  .secondary:hover:not(:disabled) { background: var(--wash); }
 
-  .stats { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-top:14px; }
-  .stat { padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--card-solid); }
-  .stat dt { color:var(--muted); font-size:.74rem; text-transform:uppercase; letter-spacing:.05em; }
-  .stat dd { margin:4px 0 0; font:600 1.05rem/1.2 var(--mono); font-variant-numeric:tabular-nums; }
+  /* Results */
+  #result:empty { display: none; }
+  .fade { animation: fade var(--dur) var(--ease) both; }
+  @keyframes fade { from { opacity: 0; } }
+  .verdict { font-size: var(--step-2); line-height: 1.3; margin: 0 0 var(--s2); }
+  .verdict em { font-style: normal; font-weight: 600; color: var(--tone); }
+  .verdict-sub { margin: 0; color: var(--ink-2); }
 
-  .timeline { margin-top:14px; padding:14px; border-radius:12px; border:1px solid var(--line); background:var(--card-solid); }
-  .timeline h3 { margin:0 0 10px; font-size:.82rem; font-weight:600; color:var(--muted);
-                 display:flex; justify-content:space-between; gap:8px; }
-  .bars { position:relative; display:flex; align-items:flex-end; gap:3px; height:72px; }
-  .bars span { flex:1; min-width:2px; border-radius:3px 3px 1px 1px; height:var(--h);
-               background:var(--c); opacity:.85; transform-origin:bottom;
-               animation:grow .6s cubic-bezier(.2,.8,.2,1) both; animation-delay:var(--d); }
-  .bars span:hover { opacity:1; }
-  @keyframes grow { from { transform:scaleY(0); } }
-  .bars .line { position:absolute; left:0; right:0; border-top:1.5px dashed var(--ink); opacity:.35; }
-  .axis { display:flex; justify-content:space-between; color:var(--muted); font:.75rem var(--mono); margin-top:6px; }
+  figure { margin: var(--s6) 0 0; }
+  figure svg { display: block; width: 100%; height: auto; overflow: visible; }
+  figcaption { margin-top: var(--s2); font-size: var(--step--1); color: var(--ink-2); line-height: 1.5; }
+  figcaption b, .caption b { color: var(--ink); font-weight: 600; }
+  svg text { font-family: var(--mono); font-size: 11px; fill: var(--ink-3); }
+  svg .ink { fill: var(--ink); }
+  svg .axis { stroke: var(--ink); stroke-width: 1; }
+  svg .tick { stroke: var(--ink-3); stroke-width: 1; }
+  svg .thr { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; }
+  svg .grid { stroke: var(--line); stroke-width: 1; }
 
-  .err { display:flex; gap:10px; align-items:flex-start; padding:14px; border-radius:12px;
-         color:var(--fake); background:var(--fake-soft); border:1px solid color-mix(in srgb, var(--fake) 30%, transparent); }
+  /* booktabs-style tables */
+  .caption { font-size: var(--step--1); color: var(--ink-2); margin: var(--s6) 0 var(--s2); }
+  table { width: 100%; border-collapse: collapse; font-size: var(--step--1);
+          border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
+  th, td { text-align: left; padding: var(--s2) var(--s3) var(--s2) 0; vertical-align: baseline; }
+  thead th { font-weight: 600; border-bottom: 1px solid var(--ink); }
+  td.n, th.n { text-align: right; padding-right: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  td .note { color: var(--ink-3); }
 
-  .how { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-top:24px; }
-  .how div { padding:14px; border-radius:14px; border:1px solid var(--line); background:var(--card);
-             backdrop-filter:blur(10px); font-size:.86rem; color:var(--muted); }
-  .how b { display:block; color:var(--ink); font-size:.92rem; margin-bottom:2px; }
-  .how em { font-style:normal; font-family:var(--mono); color:var(--accent); font-size:.78rem; }
+  .err { border-left: 2px solid var(--spoof); padding: var(--s2) var(--s4); color: var(--ink); background: var(--spoof-tint); }
 
-  footer { margin-top:28px; text-align:center; color:var(--muted); font-size:.82rem; }
-  .chips { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin-bottom:10px; }
-  .chip { padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:var(--card);
-          font-family:var(--mono); font-size:.76rem; }
-  .chip b { color:var(--ink); font-weight:600; }
+  ol.method { padding-left: var(--s5); margin: 0; color: var(--ink-2); }
+  ol.method li { margin-bottom: var(--s2); padding-left: var(--s1); }
+  ol.method li::marker { font-family: var(--mono); font-size: var(--step--1); color: var(--ink-3); }
 
-  @media (max-width:560px) {
-    main { padding-top:36px; }
-    .verdict { flex-direction:column; text-align:center; }
-    .stats { grid-template-columns:repeat(2, 1fr); }
-    .how { grid-template-columns:1fr; }
+  footer { margin-top: var(--s7); padding-top: var(--s4); border-top: 1px solid var(--line);
+           font-size: var(--step--1); color: var(--ink-3); }
+  footer p { margin: 0 0 var(--s2); }
+
+  @media (max-width: 34rem) {
+    main { padding-top: var(--s7); }
+    h1 { font-size: var(--step-2); }
+    .verdict { font-size: var(--step-1); }
   }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation:none !important; transition:none !important; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 </style>
 </head>
 <body>
-<div class="ambient" aria-hidden="true"><div class="grid"></div></div>
-
 <main>
   <header>
-    <div class="brand">
-      <svg viewBox="0 0 32 32" aria-hidden="true">
-        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent2)"/></linearGradient></defs>
-        <path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="url(#lg)"/>
-        <path d="M10 16h2l2-5 4 10 2-5h2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      SpoofSentinel
-      <span class="live" id="live" title="Checking model…"></span>
-    </div>
-    <h1>Is this voice <span>real or synthetic?</span></h1>
-    <p class="sub">Upload a speech clip and a neural detector trained on ASVspoof 2019 scores how likely it is to be text-to-speech or voice conversion.</p>
-    <div class="eq" aria-hidden="true" id="eq"></div>
+    <div class="label">CS455 Deep Learning · Course project demo</div>
+    <h1>SpoofSentinel: detecting synthetic speech</h1>
+    <p class="byline">Air University Multan · <span class="status mono" id="status">model loading</span></p>
+    <p class="abstract"><b>Abstract</b> Upload a short speech recording. A convolutional detector trained on
+      ASVspoof 2019 LA estimates the probability that the voice was produced by text-to-speech or voice
+      conversion rather than spoken by a person, and compares it with a threshold fixed on the development set.</p>
   </header>
 
-  <div class="card" id="card">
-    <form id="form">
+  <section aria-labelledby="h-input">
+    <h2 id="h-input"><span class="num">1</span> Input</h2>
+    <form id="form" class="input">
       <label class="drop" id="drop">
         <input type="file" id="file" accept=".wav,.flac,.ogg,.mp3,audio/*" required>
-        <span class="icon" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-        </span>
-        <span><strong>Choose an audio file</strong> or drag it here</span>
-        <small>WAV, FLAC, OGG or MP3 · up to 60 seconds</small>
+        <span><u>Select an audio file</u> or drop it here</span>
+        <small>WAV · FLAC · OGG · MP3, up to 60 s</small>
       </label>
 
-      <div class="file" id="filebox">
-        <div class="file-row">
-          <button type="button" class="play" id="play" aria-label="Play clip" disabled>
-            <svg id="playicon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>
-          </button>
-          <div class="file-meta">
-            <div class="file-name" id="fname"></div>
-            <div class="file-sub" id="fsub"></div>
-          </div>
+      <div class="clip" id="clip">
+        <div class="clip-head">
+          <span class="clip-name" id="fname"></span>
+          <span class="clip-meta" id="fmeta"></span>
         </div>
         <div class="wave" id="wave" title="Click to seek">
-          <canvas id="canvas"></canvas>
-          <div class="scan"></div>
+          <canvas id="canvas" aria-hidden="true"></canvas>
+          <div class="progress"></div>
         </div>
       </div>
 
-      <button class="go" id="go" type="submit" disabled><span class="spin"></span><span id="golabel">Analyse clip</span></button>
+      <div class="actions">
+        <button type="button" class="secondary" id="play" disabled>Play</button>
+        <button type="submit" class="primary" id="go" disabled>Analyse</button>
+      </div>
     </form>
-    <div id="result" aria-live="polite"></div>
-  </div>
+  </section>
 
-  <section class="how" aria-label="How it works">
-    <div><em>01</em><b>Decode</b>Audio is resampled to 16 kHz mono in memory and never stored.</div>
-    <div><em>02</em><b>Slide</b>The clip is cut into overlapping 4-second windows, each scored separately.</div>
-    <div><em>03</em><b>Decide</b>Window scores are pooled into P(spoof) and compared to a dev-set threshold.</div>
+  <section aria-labelledby="h-result" id="result-section" hidden>
+    <h2 id="h-result"><span class="num">2</span> Result</h2>
+    <div id="result" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="h-method">
+    <h2 id="h-method"><span class="num" id="method-num">2</span> Method</h2>
+    <ol class="method">
+      <li>The upload is decoded in memory, converted to 16 kHz mono and never written to disk.</li>
+      <li>It is split into overlapping 4-second windows; each window is scored independently.</li>
+      <li>Window scores are averaged into a clip-level P(spoof) and compared with the threshold τ,
+          the equal-error-rate operating point on the development set.</li>
+    </ol>
+    <p class="caption" id="model-caption" hidden><b>Table <span class="tnum"></span>.</b> Equal error rate (lower is better)
+      of the deployed model on the development set, unseen attacks, and In-the-Wild recordings.</p>
+    <table id="model-table" hidden>
+      <thead><tr><th>Split</th><th>Content</th><th class="n">EER</th></tr></thead>
+      <tbody></tbody>
+    </table>
   </section>
 
   <footer>
-    <div class="chips" id="chips"></div>
-    A research demo for CS455 Deep Learning: scores are not proof of authenticity.
+    <p id="model-line"></p>
+    <p>Research demonstration. A score is evidence, not proof of authenticity.</p>
   </footer>
 </main>
 
@@ -263,40 +212,33 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const fileInput = $("file"), go = $("go"), result = $("result"), drop = $("drop"), card = $("card");
+const fileInput = $("file"), go = $("go"), playBtn = $("play"), result = $("result"), drop = $("drop");
 const audio = $("audio"), canvas = $("canvas");
-const pct = (x) => (100 * x).toFixed(1) + "%";
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-let peaks = null;   // per-pixel-column amplitude of the selected clip
-let verdictTone = null;   // colour the waveform takes after a result
+const pct = (x) => (100 * x).toFixed(1) + "%";
+const f4 = (x) => x.toFixed(4);
+const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const fmtBytes = (n) => (n < 1024 ** 2 ? (n / 1024).toFixed(0) + " KB" : (n / 1024 ** 2).toFixed(1) + " MB");
+const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let peaks = null;
 
-// Idle equaliser bars, each with its own phase.
-$("eq").innerHTML = Array.from({ length: 28 }, (_, i) =>
-  `<i style="animation-delay:${(-Math.abs(Math.sin(i * 1.7)) * 1.4).toFixed(2)}s"></i>`).join("");
-
-// ---------- file selection ----------
-function fmtBytes(n) { return n < 1024 ** 2 ? (n / 1024).toFixed(0) + " KB" : (n / 1024 ** 2).toFixed(1) + " MB"; }
-function fmtTime(s) { return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; }
-
+// ---------- input ----------
 fileInput.addEventListener("change", async () => {
   const f = fileInput.files[0];
-  result.innerHTML = "";
-  verdictTone = null;
-  go.disabled = !f;
-  $("filebox").classList.toggle("show", !!f);
+  go.disabled = playBtn.disabled = !f;
+  $("clip").classList.toggle("show", !!f);
   if (!f) return;
   $("fname").textContent = f.name;
-  $("fsub").textContent = fmtBytes(f.size);
+  $("fmeta").textContent = fmtBytes(f.size);
   audio.src = URL.createObjectURL(f);
-  $("play").disabled = false;
   peaks = null;
   drawWave();
-  try {   // Waveform preview is best-effort: the server may decode formats the browser cannot.
+  try {   // Preview only: the server may decode formats the browser cannot.
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const buf = await ctx.decodeAudioData(await f.arrayBuffer());
     ctx.close();
-    peaks = computePeaks(buf.getChannelData(0), 160);
-    $("fsub").textContent = `${fmtBytes(f.size)} · ${fmtTime(buf.duration)}`;
+    peaks = computePeaks(buf.getChannelData(0), 200);
+    $("fmeta").textContent = `${fmtBytes(f.size)} · ${fmtTime(buf.duration)}`;
   } catch { peaks = null; }
   drawWave();
 });
@@ -309,9 +251,8 @@ drop.addEventListener("drop", (ev) => {
   fileInput.dispatchEvent(new Event("change"));
 });
 
-// ---------- waveform ----------
 function computePeaks(data, n) {
-  const size = Math.floor(data.length / n) || 1, out = [];
+  const size = Math.max(1, Math.floor(data.length / n)), out = [];
   for (let i = 0; i < n; i++) {
     let m = 0;
     for (let j = i * size; j < Math.min((i + 1) * size, data.length); j++) m = Math.max(m, Math.abs(data[j]));
@@ -327,24 +268,19 @@ function drawWave() {
   canvas.width = w * dpr; canvas.height = h * dpr;
   const g = canvas.getContext("2d");
   g.scale(dpr, dpr);
-  const bars = peaks || Array.from({ length: 160 }, (_, i) => 0.15 + 0.1 * Math.abs(Math.sin(i / 3)));
-  const bw = w / bars.length, progress = audio.duration ? audio.currentTime / audio.duration : 0;
-  const grad = g.createLinearGradient(0, 0, w, 0);
-  grad.addColorStop(0, verdictTone || css("--accent"));
-  grad.addColorStop(1, verdictTone || css("--accent2"));
-  g.fillStyle = grad;
-  bars.forEach((v, i) => {   // played part at full strength, the rest dimmed
-    const bh = Math.max(2, v * (h - 4));
-    g.globalAlpha = i / bars.length < progress ? 1 : peaks ? 0.45 : 0.2;
-    g.fillRect(i * bw + 0.75, (h - bh) / 2, Math.max(1, bw - 1.5), bh);
+  if (!peaks) return;
+  const bw = w / peaks.length, played = audio.duration ? audio.currentTime / audio.duration : 0;
+  peaks.forEach((v, i) => {   // played part in ink, the rest in tertiary ink
+    const bh = Math.max(1, v * (h - 6));
+    g.fillStyle = i / peaks.length < played ? css("--ink") : css("--ink-3");
+    g.globalAlpha = i / peaks.length < played ? 1 : 0.55;
+    g.fillRect(i * bw, (h - bh) / 2, Math.max(1, bw - 1), bh);
   });
 }
 
-const playIcon = '<path d="M7 4v16l13-8z"/>', pauseIcon = '<path d="M6 4h4v16H6zm8 0h4v16h-4z"/>';
-$("play").addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()));
-audio.addEventListener("play", () => { $("playicon").innerHTML = pauseIcon; tick(); });
-audio.addEventListener("pause", () => { $("playicon").innerHTML = playIcon; });
-audio.addEventListener("ended", () => { $("playicon").innerHTML = playIcon; drawWave(); });
+playBtn.addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()));
+audio.addEventListener("play", () => { playBtn.textContent = "Pause"; tick(); });
+audio.addEventListener("pause", () => { playBtn.textContent = "Play"; drawWave(); });
 function tick() { drawWave(); if (!audio.paused) requestAnimationFrame(tick); }
 $("wave").addEventListener("click", (ev) => {
   if (!audio.duration) return;
@@ -355,103 +291,140 @@ $("wave").addEventListener("click", (ev) => {
 window.addEventListener("resize", drawWave);
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", drawWave);
 
+// ---------- figures ----------
+// Figures are drawn at the column's real pixel width so their labels keep their size on phones.
+const figWidth = () => Math.max(300, Math.round($("result-section").clientWidth || 640));
+
+// Figure 1: the clip score on a 0–1 number line, shaded by decision region.
+function scoreLine(p, thr) {
+  const W = figWidth(), L = 16, R = W - 16, y = 44, x = (v) => L + v * (R - L);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) =>
+    `<line class="tick" x1="${x(t)}" x2="${x(t)}" y1="${y}" y2="${y + 5}"/>
+     <text x="${x(t)}" y="${y + 18}" text-anchor="middle">${t.toFixed(2)}</text>`).join("");
+  const tone = p >= thr ? "--spoof" : "--real";
+  return `<svg viewBox="0 0 ${W} 72" role="img" aria-label="P(spoof) ${f4(p)} against threshold ${f4(thr)}">
+    <rect x="${L}" y="${y - 22}" width="${x(thr) - L}" height="22" style="fill:var(--real-tint)"/>
+    <rect x="${x(thr)}" y="${y - 22}" width="${R - x(thr)}" height="22" style="fill:var(--spoof-tint)"/>
+    <text x="${L + 4}" y="${y - 8}" style="fill:var(--real)">bona fide</text>
+    <text x="${R - 4}" y="${y - 8}" text-anchor="end" style="fill:var(--spoof)">spoof</text>
+    <line class="axis" x1="${L}" x2="${R}" y1="${y}" y2="${y}"/>
+    ${ticks}
+    <line class="thr" x1="${x(thr)}" x2="${x(thr)}" y1="${y - 30}" y2="${y + 5}"/>
+    <text x="${x(thr)}" y="${y - 33}" text-anchor="middle" class="ink">τ</text>
+    <circle cx="${x(p)}" cy="${y}" r="6" style="fill:var(${tone});stroke:var(--paper);stroke-width:2"/>
+  </svg>`;
+}
+
+// Figure 2: per-window scores as a stem plot with the threshold.
+function windowPlot(scores, thr) {
+  const W = figWidth(), H = 170, L = 36, R = W - 8, T = 8, B = 140, n = scores.length;
+  const x = (i) => (n === 1 ? (L + R) / 2 : L + 10 + (i * (R - L - 20)) / (n - 1)), y = (v) => B - v * (B - T);
+  const grid = [0, 0.5, 1].map((v) =>
+    `<line class="grid" x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}"/>
+     <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`).join("");
+  const every = Math.ceil(n / Math.floor((R - L) / 36));   // keep x labels at least 36 px apart
+  const stems = scores.map((s, i) => {
+    const c = s >= thr ? "--spoof" : "--real";
+    const lbl = i % every === 0 || i === n - 1 ? `<text x="${x(i)}" y="${B + 16}" text-anchor="middle">${i + 1}</text>` : "";
+    return `<line x1="${x(i)}" x2="${x(i)}" y1="${B}" y2="${y(s)}" style="stroke:var(${c});stroke-width:1.5"/>
+      <circle cx="${x(i)}" cy="${y(s)}" r="3.5" style="fill:var(${c})"><title>Window ${i + 1}: ${f4(s)}</title></circle>${lbl}`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="P(spoof) for each of ${n} windows">
+    ${grid}
+    <line class="axis" x1="${L}" x2="${R}" y1="${B}" y2="${B}"/>
+    <line class="thr" x1="${L}" x2="${R}" y1="${y(thr)}" y2="${y(thr)}"/>
+    <text x="${R}" y="${y(thr) - 5}" text-anchor="end" class="ink">τ</text>
+    ${stems}
+    <text x="${(L + R) / 2}" y="${H - 2}" text-anchor="middle">window</text>
+  </svg>`;
+}
+
 // ---------- prediction ----------
-function gauge(p, thr) {
-  const r = 46, c = 2 * Math.PI * r;
-  const tx = 50 + r * Math.cos(2 * Math.PI * thr), ty = 50 + r * Math.sin(2 * Math.PI * thr);
-  const ix = 50 + (r - 9) * Math.cos(2 * Math.PI * thr), iy = 50 + (r - 9) * Math.sin(2 * Math.PI * thr);
-  return `<div class="gauge" role="img" aria-label="P(spoof) ${pct(p)}, threshold ${pct(thr)}">
-    <svg viewBox="0 0 100 100">
-      <circle class="track" cx="50" cy="50" r="${r}" fill="none" stroke-width="8"/>
-      <circle class="val" cx="50" cy="50" r="${r}" fill="none" stroke-width="8"
-              stroke-dasharray="${c}" stroke-dashoffset="${c}" data-target="${c * (1 - p)}"/>
-      <line class="thr" x1="${ix}" y1="${iy}" x2="${tx + (tx - 50) * 0.12}" y2="${ty + (ty - 50) * 0.12}" stroke-width="2"/>
-    </svg>
-    <b><span data-count="${p}">0.0%</span><small>P(spoof)</small></b>
-  </div>`;
-}
-
-function timeline(scores, thr, duration) {
-  if (scores.length < 2) return "";
-  const bars = scores.map((s, i) =>
-    `<span title="Window ${i + 1}: ${pct(s)}" style="--h:${Math.max(3, s * 100)}%;--c:var(${s >= thr ? "--fake" : "--real"});--d:${i * 30}ms"></span>`).join("");
-  return `<div class="timeline">
-    <h3><span>P(spoof) per 4-second window</span><span>– – threshold</span></h3>
-    <div class="bars">${bars}<div class="line" style="bottom:${thr * 100}%"></div></div>
-    <div class="axis"><span>0:00</span><span>${fmtTime(duration)}</span></div>
-  </div>`;
-}
-
-function animateIn() {
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    result.querySelectorAll(".val").forEach((el) => el.setAttribute("stroke-dashoffset", el.dataset.target));
-  }));
-  result.querySelectorAll("[data-count]").forEach((el) => {
-    const target = +el.dataset.count, t0 = performance.now(), dur = 1100;
-    const step = (t) => {
-      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = pct(target * e);
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
-}
-
 $("form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const body = new FormData();
   body.append("file", fileInput.files[0]);
   go.disabled = true;
-  card.classList.add("busy");
-  $("golabel").textContent = "Analysing…";
-  result.innerHTML = "";
+  go.setAttribute("aria-busy", "true");
+  go.textContent = "Analysing…";
+  $("clip").classList.add("busy");
   try {
     const r = await fetch("predict", { method: "POST", body });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.detail || r.statusText);
-    const fake = d.label === "spoof";
-    const tone = fake ? "--fake" : "--real";
-    const margin = Math.abs(d.p_spoof - d.threshold);
-    const confidence = margin > 0.3 ? "high" : margin > 0.1 ? "moderate" : "low";
-    result.innerHTML = `<div class="res" style="--tone:var(${tone});--tone-soft:var(${tone}-soft)">
-      <div class="verdict">
-        ${gauge(d.p_spoof, d.threshold)}
-        <div>
-          <span class="tag">${fake ? "⚠ Spoof" : "✓ Bona fide"}</span>
-          <h2>${fake ? "Likely synthetic speech" : "Likely real human speech"}</h2>
-          <p>The score is ${margin < 0.005 ? "right at" : d.p_spoof > d.threshold ? "above" : "below"} the decision threshold of
-             ${pct(d.threshold)}, so confidence is <b>${confidence}</b>.</p>
-        </div>
-      </div>
-      <dl class="stats">
-        <div class="stat"><dt>P(spoof)</dt><dd>${d.p_spoof.toFixed(4)}</dd></div>
-        <div class="stat"><dt>Threshold</dt><dd>${d.threshold.toFixed(4)}</dd></div>
-        <div class="stat"><dt>Duration</dt><dd>${d.duration_s.toFixed(1)} s · ${d.n_windows}w</dd></div>
-        <div class="stat"><dt>Latency</dt><dd>${d.latency_ms.toFixed(0)} ms</dd></div>
-      </dl>
-      ${timeline(d.window_scores, d.threshold, d.duration_s)}
-    </div>`;
-    verdictTone = css(tone);
-    drawWave();
-    animateIn();
+    render(d);
   } catch (e) {
-    result.innerHTML = `<div class="err res" role="alert"><b>!</b><span></span></div>`;
-    result.querySelector(".err span").textContent = "Could not analyse this file: " + e.message;
+    showSection(true);
+    result.innerHTML = `<p class="err fade" role="alert"></p>`;
+    result.firstChild.textContent = "Could not analyse this file: " + e.message;
   } finally {
-    card.classList.remove("busy");
-    $("golabel").textContent = "Analyse clip";
+    $("clip").classList.remove("busy");
+    go.removeAttribute("aria-busy");
+    go.textContent = "Analyse";
     go.disabled = !fileInput.files[0];
   }
 });
 
+function render(d) {
+  const spoof = d.label === "spoof";
+  const tone = spoof ? "--spoof" : "--real";
+  const multi = d.window_scores.length > 1;
+  showSection(true);
+  result.innerHTML = `<div class="fade" style="--tone:var(${tone})">
+    <p class="verdict">Classified as <em>${spoof ? "spoof" : "bona fide"}</em>:
+      ${spoof ? "likely synthetic speech." : "likely a real human voice."}</p>
+    <p class="verdict-sub">P(spoof) = <span class="mono">${f4(d.p_spoof)}</span>
+      ${spoof ? "≥" : "<"} τ = <span class="mono">${f4(d.threshold)}</span></p>
+
+    <figure>
+      ${scoreLine(d.p_spoof, d.threshold)}
+      <figcaption><b>Figure 1.</b> Clip-level P(spoof) (dot) on the unit interval. The dashed line is the
+        decision threshold τ; the shaded regions are the two decisions.</figcaption>
+    </figure>
+
+    ${multi ? `<figure>
+      ${windowPlot(d.window_scores, d.threshold)}
+      <figcaption><b>Figure 2.</b> P(spoof) for each of the ${d.n_windows} overlapping 4-second windows.
+        Points above τ are coloured as spoof, below as bona fide.</figcaption>
+    </figure>` : ""}
+
+    <p class="caption"><b>Table 1.</b> Prediction summary.</p>
+    <table>
+      <thead><tr><th>Quantity</th><th class="n">Value</th></tr></thead>
+      <tbody>
+        <tr><td>P(spoof)</td><td class="n">${f4(d.p_spoof)}</td></tr>
+        <tr><td>Threshold τ <span class="note">(dev EER point)</span></td><td class="n">${f4(d.threshold)}</td></tr>
+        <tr><td>Margin |P − τ|</td><td class="n">${f4(Math.abs(d.p_spoof - d.threshold))}</td></tr>
+        <tr><td>Duration</td><td class="n">${d.duration_s.toFixed(1)} s</td></tr>
+        <tr><td>Windows scored</td><td class="n">${d.n_windows}</td></tr>
+        <tr><td>Latency</td><td class="n">${d.latency_ms.toFixed(0)} ms</td></tr>
+      </tbody>
+    </table>
+  </div>`;
+  result.closest("section").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+}
+
+// Section and table numbers shift when the Result section appears.
+function showSection(on) {
+  $("result-section").hidden = !on;
+  $("method-num").textContent = on ? "3" : "2";
+  document.querySelectorAll(".tnum").forEach((el) => (el.textContent = on ? "2" : "1"));
+}
+
 // ---------- model info ----------
+const SPLITS = { dev: "Development (seen attacks)", eval: "Evaluation (unseen attacks)", itw: "In-the-Wild (real-world)" };
 fetch("model-info").then((r) => r.json()).then((m) => {
-  $("live").classList.add("on");
-  $("live").title = "Model loaded";
-  const chip = (k, v) => `<span class="chip">${k} <b>${v}</b></span>`;
-  const eer = Object.entries(m.eer || {}).map(([k, v]) => chip(`EER ${k}`, pct(v)));
-  $("chips").innerHTML = [chip("model", `${m.model} + ${m.frontend}`), chip("run", m.exp_id), ...eer].join("");
-}).catch(() => { $("live").title = "Model info unavailable"; });
+  $("status").textContent = "model ready";
+  $("status").classList.add("ok");
+  $("model-line").textContent = `Model ${m.exp_id}: ${m.model} on ${m.frontend} features.`;
+  const rows = Object.entries(m.eer || {});
+  if (rows.length) {
+    $("model-table").querySelector("tbody").innerHTML = rows.map(([k, v]) =>
+      `<tr><td class="mono">${escape(k)}</td><td>${escape(SPLITS[k] || "")}</td><td class="n">${pct(v)}</td></tr>`).join("");
+    $("model-table").hidden = $("model-caption").hidden = false;
+    showSection(!$("result-section").hidden);
+  }
+}).catch(() => { $("status").textContent = "model info unavailable"; });
 </script>
 </body>
 </html>
