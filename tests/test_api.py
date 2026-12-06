@@ -116,3 +116,9 @@ def test_export_model(tmp_path):
     det = Detector(out, Cfg(window_hop=32000, max_upload_mb=1, max_seconds=12, batch_size=4), "cpu")
     assert det.info()["eer"]["eval"] == 0.1
     assert det.info()["balanced_accuracy"] == {"eval": 0.8}
+
+
+def test_page_icons_are_served(client):
+    assert client.get("/favicon.ico").status_code == 200
+    r = client.get("/static/favicon-64.png")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
