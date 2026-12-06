@@ -4,72 +4,303 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SpoofSentinel</title>
+<meta name="description" content="Audio deepfake detection demo: is this voice real or synthetic?">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z' fill='%236d5dfc'/%3E%3Cpath d='M10 16h2l2-5 4 10 2-5h2' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-  :root { --bg:#f7f7f5; --card:#fff; --ink:#1d1d1b; --muted:#66665f; --line:#deded8;
-          --real:#1f7a4d; --fake:#b3261e; --accent:#2b5fd9; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#141413; --card:#1e1e1c; --ink:#ececea; --muted:#a3a39b; --line:#33332f;
-            --real:#4fbf87; --fake:#f07167; --accent:#7aa2ff; }
+  :root {
+    --bg:#f4f4f8; --bg2:#e9e8f4; --card:rgba(255,255,255,.78); --card-solid:#fff;
+    --ink:#16151f; --muted:#5f5d72; --line:rgba(22,21,31,.10);
+    --accent:#6d5dfc; --accent2:#18b6d6; --real:#12945f; --fake:#d93a4a;
+    --real-soft:rgba(18,148,95,.12); --fake-soft:rgba(217,58,74,.12);
+    --shadow:0 1px 2px rgba(22,21,31,.05), 0 12px 40px -12px rgba(40,30,120,.18);
+    --mono:ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
   }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink);
-         font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width:640px; margin:0 auto; padding:40px 16px; }
-  h1 { font-size:1.6rem; margin:0 0 4px; }
-  p.sub { color:var(--muted); margin:0 0 24px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
-  label.drop { display:block; border:2px dashed var(--line); border-radius:10px; padding:28px 16px;
-               text-align:center; cursor:pointer; color:var(--muted); }
-  label.drop:focus-within, label.drop.over { border-color:var(--accent); color:var(--ink); }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0b0b12; --bg2:#141326; --card:rgba(24,23,38,.72); --card-solid:#18172a;
+      --ink:#ecebf5; --muted:#9a98b3; --line:rgba(236,235,245,.09);
+      --accent:#8b7dff; --accent2:#3fd0ec; --real:#3ddc97; --fake:#ff6b7a;
+      --real-soft:rgba(61,220,151,.12); --fake-soft:rgba(255,107,122,.12);
+      --shadow:0 1px 2px rgba(0,0,0,.3), 0 20px 50px -20px rgba(0,0,0,.7);
+    }
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body {
+    margin:0; min-height:100vh; color:var(--ink); background:var(--bg);
+    font:16px/1.55 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  }
+  /* Ambient background: two slow-drifting colour blobs and a faint grid. */
+  .ambient { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none;
+             background:radial-gradient(1200px 600px at 50% -10%, var(--bg2), transparent 70%); }
+  .ambient::before, .ambient::after {
+    content:""; position:absolute; width:520px; height:520px; border-radius:50%;
+    filter:blur(90px); opacity:.35; animation:drift 22s ease-in-out infinite alternate;
+  }
+  .ambient::before { background:var(--accent); top:-160px; left:-120px; }
+  .ambient::after { background:var(--accent2); bottom:-200px; right:-140px; animation-delay:-11s; }
+  .grid { position:absolute; inset:0; opacity:.5;
+          background-image:linear-gradient(var(--line) 1px, transparent 1px),
+                           linear-gradient(90deg, var(--line) 1px, transparent 1px);
+          background-size:44px 44px;
+          mask-image:radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%);
+          -webkit-mask-image:radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%); }
+  @keyframes drift { to { transform:translate(120px, 80px) scale(1.15); } }
+
+  main { max-width:720px; margin:0 auto; padding:56px 16px 40px; }
+
+  header { text-align:center; margin-bottom:32px; }
+  .brand { display:inline-flex; align-items:center; gap:10px; font-weight:700; letter-spacing:-.01em;
+           padding:6px 14px 6px 8px; border:1px solid var(--line); border-radius:999px;
+           background:var(--card); backdrop-filter:blur(10px); font-size:.9rem; }
+  .brand svg { width:24px; height:24px; }
+  .live { width:8px; height:8px; border-radius:50%; background:var(--muted); margin-left:4px;
+          transition:background .3s; }
+  .live.on { background:var(--real); box-shadow:0 0 0 0 var(--real); animation:ping 2s infinite; }
+  @keyframes ping { 70% { box-shadow:0 0 0 7px transparent; } 100% { box-shadow:0 0 0 0 transparent; } }
+  h1 { font-size:clamp(2rem, 6vw, 3rem); line-height:1.1; letter-spacing:-.03em; margin:20px 0 12px; }
+  h1 span { background:linear-gradient(100deg, var(--accent), var(--accent2));
+            -webkit-background-clip:text; background-clip:text; color:transparent; }
+  p.sub { color:var(--muted); margin:0 auto; max-width:480px; }
+
+  /* Idle "equaliser" under the heading. */
+  .eq { display:flex; justify-content:center; align-items:center; gap:4px; height:36px; margin:24px 0 0; }
+  .eq i { width:4px; border-radius:2px; height:30%;
+          background:linear-gradient(var(--accent), var(--accent2));
+          animation:eq 1.4s ease-in-out infinite; }
+  @keyframes eq { 50% { height:100%; } }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:20px;
+          box-shadow:var(--shadow); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
+
+  label.drop {
+    position:relative; display:flex; flex-direction:column; align-items:center; gap:10px;
+    border:1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); border-radius:14px;
+    padding:36px 16px; text-align:center; cursor:pointer; color:var(--muted);
+    transition:border-color .2s, background .2s, transform .2s;
+  }
+  label.drop:hover, label.drop:focus-within, label.drop.over {
+    border-color:var(--accent); color:var(--ink);
+    background:color-mix(in srgb, var(--accent) 7%, transparent);
+  }
+  label.drop.over { transform:scale(1.01); }
+  .drop .icon { width:52px; height:52px; border-radius:14px; display:grid; place-items:center;
+                background:linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff;
+                box-shadow:0 8px 24px -8px var(--accent); transition:transform .3s; }
+  label.drop:hover .icon { transform:translateY(-3px) rotate(-4deg); }
+  .drop strong { color:var(--ink); font-weight:600; }
+  .drop small { font-size:.82rem; }
   input[type=file] { position:absolute; opacity:0; width:1px; height:1px; }
-  button { margin-top:16px; width:100%; padding:12px; border:0; border-radius:8px; font-size:1rem;
-           background:var(--accent); color:#fff; cursor:pointer; }
-  button:disabled { opacity:.5; cursor:default; }
+
+  /* Selected-file panel: name, size, playable waveform. */
+  .file { display:none; margin-top:16px; padding:14px; border-radius:14px;
+          border:1px solid var(--line); background:var(--card-solid); animation:rise .35s ease both; }
+  .file.show { display:block; }
+  .file-row { display:flex; align-items:center; gap:12px; }
+  .play { flex:none; width:40px; height:40px; border-radius:50%; border:0; cursor:pointer;
+          display:grid; place-items:center; color:#fff; background:var(--accent);
+          transition:transform .15s, filter .15s; }
+  .play:hover { transform:scale(1.06); filter:brightness(1.1); }
+  .play:disabled { opacity:.4; cursor:default; transform:none; }
+  .file-meta { min-width:0; flex:1; }
+  .file-name { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .file-sub { color:var(--muted); font-size:.82rem; font-family:var(--mono); }
+  .wave { position:relative; margin-top:12px; height:64px; cursor:pointer; }
+  .wave canvas { width:100%; height:100%; display:block; }
+  .scan { position:absolute; inset:0; border-radius:8px; pointer-events:none; opacity:0;
+          background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent2) 35%, transparent), transparent);
+          background-size:35% 100%; background-repeat:no-repeat; }
+  .busy .scan { opacity:1; animation:scan 1.1s linear infinite; }
+  @keyframes scan { from { background-position:-40% 0; } to { background-position:140% 0; } }
+
+  button.go {
+    margin-top:16px; width:100%; padding:14px; border:0; border-radius:12px;
+    font:inherit; font-weight:600; font-size:1rem; color:#fff; cursor:pointer; position:relative; overflow:hidden;
+    background:linear-gradient(100deg, var(--accent), var(--accent2));
+    box-shadow:0 10px 30px -12px var(--accent); transition:transform .15s, box-shadow .2s, opacity .2s;
+    display:flex; align-items:center; justify-content:center; gap:10px;
+  }
+  button.go:hover:not(:disabled) { transform:translateY(-1px); box-shadow:0 14px 34px -12px var(--accent); }
+  button.go:active:not(:disabled) { transform:translateY(0); }
+  button.go:disabled { opacity:.45; cursor:default; box-shadow:none; }
+  .spin { width:16px; height:16px; border-radius:50%; border:2px solid rgba(255,255,255,.4);
+          border-top-color:#fff; animation:rot .7s linear infinite; display:none; }
+  .busy .spin { display:block; }
+  @keyframes rot { to { transform:rotate(360deg); } }
+
+  /* Result */
+  #result:empty { display:none; }
   #result { margin-top:20px; }
-  .verdict { font-size:1.4rem; font-weight:600; }
-  .bar { position:relative; height:12px; border-radius:6px; margin:12px 0 4px;
-         background:linear-gradient(90deg, var(--real), var(--fake)); }
-  .marker { position:absolute; top:-5px; width:4px; height:22px; border-radius:2px;
-            background:var(--ink); transform:translateX(-2px); }
-  .thr { position:absolute; top:-3px; width:2px; height:18px; background:var(--card); opacity:.9; }
-  .scale { display:flex; justify-content:space-between; color:var(--muted); font-size:.85rem; }
-  dl { display:grid; grid-template-columns:auto 1fr; gap:4px 16px; margin:16px 0 0; font-size:.95rem; }
-  dt { color:var(--muted); }
-  dd { margin:0; font-variant-numeric:tabular-nums; }
-  svg { width:100%; height:60px; margin-top:12px; }
-  .err { color:var(--fake); }
-  footer { color:var(--muted); font-size:.85rem; margin-top:24px; }
+  .res { animation:rise .45s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes rise { from { opacity:0; transform:translateY(10px); } }
+  .verdict { display:flex; align-items:center; gap:20px; padding:18px; border-radius:16px;
+             background:var(--tone-soft); border:1px solid color-mix(in srgb, var(--tone) 30%, transparent); }
+  .gauge { flex:none; position:relative; width:112px; height:112px; }
+  .gauge svg { width:100%; height:100%; transform:rotate(-90deg); }
+  .gauge .track { stroke:var(--line); }
+  .gauge .val { stroke:var(--tone); stroke-linecap:round; transition:stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1); }
+  .gauge .thr { stroke:var(--ink); opacity:.55; }
+  .gauge b { position:absolute; inset:0; display:grid; place-content:center; text-align:center;
+             font:700 1.5rem/1 var(--mono); letter-spacing:-.03em; }
+  .gauge b small { display:block; margin-top:4px; font-size:.62rem; font-weight:500; color:var(--muted);
+                   letter-spacing:.04em; text-transform:uppercase; }
+  .tag { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px;
+         font-size:.75rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase;
+         color:var(--tone); background:color-mix(in srgb, var(--tone) 14%, transparent); }
+  .verdict h2 { margin:8px 0 4px; font-size:1.35rem; letter-spacing:-.02em; color:var(--tone); }
+  .verdict p { margin:0; color:var(--muted); font-size:.92rem; }
+
+  .stats { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-top:14px; }
+  .stat { padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--card-solid); }
+  .stat dt { color:var(--muted); font-size:.74rem; text-transform:uppercase; letter-spacing:.05em; }
+  .stat dd { margin:4px 0 0; font:600 1.05rem/1.2 var(--mono); font-variant-numeric:tabular-nums; }
+
+  .timeline { margin-top:14px; padding:14px; border-radius:12px; border:1px solid var(--line); background:var(--card-solid); }
+  .timeline h3 { margin:0 0 10px; font-size:.82rem; font-weight:600; color:var(--muted);
+                 display:flex; justify-content:space-between; gap:8px; }
+  .bars { position:relative; display:flex; align-items:flex-end; gap:3px; height:72px; }
+  .bars span { flex:1; min-width:2px; border-radius:3px 3px 1px 1px; height:var(--h);
+               background:var(--c); opacity:.85; transform-origin:bottom;
+               animation:grow .6s cubic-bezier(.2,.8,.2,1) both; animation-delay:var(--d); }
+  .bars span:hover { opacity:1; }
+  @keyframes grow { from { transform:scaleY(0); } }
+  .bars .line { position:absolute; left:0; right:0; border-top:1.5px dashed var(--ink); opacity:.35; }
+  .axis { display:flex; justify-content:space-between; color:var(--muted); font:.75rem var(--mono); margin-top:6px; }
+
+  .err { display:flex; gap:10px; align-items:flex-start; padding:14px; border-radius:12px;
+         color:var(--fake); background:var(--fake-soft); border:1px solid color-mix(in srgb, var(--fake) 30%, transparent); }
+
+  .how { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-top:24px; }
+  .how div { padding:14px; border-radius:14px; border:1px solid var(--line); background:var(--card);
+             backdrop-filter:blur(10px); font-size:.86rem; color:var(--muted); }
+  .how b { display:block; color:var(--ink); font-size:.92rem; margin-bottom:2px; }
+  .how em { font-style:normal; font-family:var(--mono); color:var(--accent); font-size:.78rem; }
+
+  footer { margin-top:28px; text-align:center; color:var(--muted); font-size:.82rem; }
+  .chips { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin-bottom:10px; }
+  .chip { padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:var(--card);
+          font-family:var(--mono); font-size:.76rem; }
+  .chip b { color:var(--ink); font-weight:600; }
+
+  @media (max-width:560px) {
+    main { padding-top:36px; }
+    .verdict { flex-direction:column; text-align:center; }
+    .stats { grid-template-columns:repeat(2, 1fr); }
+    .how { grid-template-columns:1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation:none !important; transition:none !important; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>SpoofSentinel</h1>
-  <p class="sub">Upload a speech clip (WAV, FLAC, OGG or MP3, up to 60 s) to check whether it is real or synthetic.</p>
+<div class="ambient" aria-hidden="true"><div class="grid"></div></div>
 
-  <div class="card">
+<main>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent2)"/></linearGradient></defs>
+        <path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="url(#lg)"/>
+        <path d="M10 16h2l2-5 4 10 2-5h2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      SpoofSentinel
+      <span class="live" id="live" title="Checking model…"></span>
+    </div>
+    <h1>Is this voice <span>real or synthetic?</span></h1>
+    <p class="sub">Upload a speech clip and a neural detector trained on ASVspoof 2019 scores how likely it is to be text-to-speech or voice conversion.</p>
+    <div class="eq" aria-hidden="true" id="eq"></div>
+  </header>
+
+  <div class="card" id="card">
     <form id="form">
       <label class="drop" id="drop">
         <input type="file" id="file" accept=".wav,.flac,.ogg,.mp3,audio/*" required>
-        <span id="fname">Choose or drop an audio file</span>
+        <span class="icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        </span>
+        <span><strong>Choose an audio file</strong> or drag it here</span>
+        <small>WAV, FLAC, OGG or MP3 · up to 60 seconds</small>
       </label>
-      <button id="go" type="submit" disabled>Analyse</button>
+
+      <div class="file" id="filebox">
+        <div class="file-row">
+          <button type="button" class="play" id="play" aria-label="Play clip" disabled>
+            <svg id="playicon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>
+          </button>
+          <div class="file-meta">
+            <div class="file-name" id="fname"></div>
+            <div class="file-sub" id="fsub"></div>
+          </div>
+        </div>
+        <div class="wave" id="wave" title="Click to seek">
+          <canvas id="canvas"></canvas>
+          <div class="scan"></div>
+        </div>
+      </div>
+
+      <button class="go" id="go" type="submit" disabled><span class="spin"></span><span id="golabel">Analyse clip</span></button>
     </form>
     <div id="result" aria-live="polite"></div>
   </div>
 
-  <footer id="info">Loading model info…</footer>
+  <section class="how" aria-label="How it works">
+    <div><em>01</em><b>Decode</b>Audio is resampled to 16 kHz mono in memory and never stored.</div>
+    <div><em>02</em><b>Slide</b>The clip is cut into overlapping 4-second windows, each scored separately.</div>
+    <div><em>03</em><b>Decide</b>Window scores are pooled into P(spoof) and compared to a dev-set threshold.</div>
+  </section>
+
+  <footer>
+    <div class="chips" id="chips"></div>
+    A research demo for CS455 Deep Learning: scores are not proof of authenticity.
+  </footer>
 </main>
+
+<audio id="audio" preload="auto" hidden></audio>
 
 <script>
 const $ = (id) => document.getElementById(id);
-const fileInput = $("file"), go = $("go"), result = $("result"), drop = $("drop");
+const fileInput = $("file"), go = $("go"), result = $("result"), drop = $("drop"), card = $("card");
+const audio = $("audio"), canvas = $("canvas");
 const pct = (x) => (100 * x).toFixed(1) + "%";
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let peaks = null;   // per-pixel-column amplitude of the selected clip
+let verdictTone = null;   // colour the waveform takes after a result
 
-fileInput.addEventListener("change", () => {
+// Idle equaliser bars, each with its own phase.
+$("eq").innerHTML = Array.from({ length: 28 }, (_, i) =>
+  `<i style="animation-delay:${(-Math.abs(Math.sin(i * 1.7)) * 1.4).toFixed(2)}s"></i>`).join("");
+
+// ---------- file selection ----------
+function fmtBytes(n) { return n < 1024 ** 2 ? (n / 1024).toFixed(0) + " KB" : (n / 1024 ** 2).toFixed(1) + " MB"; }
+function fmtTime(s) { return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; }
+
+fileInput.addEventListener("change", async () => {
   const f = fileInput.files[0];
-  $("fname").textContent = f ? f.name : "Choose or drop an audio file";
+  result.innerHTML = "";
+  verdictTone = null;
   go.disabled = !f;
+  $("filebox").classList.toggle("show", !!f);
+  if (!f) return;
+  $("fname").textContent = f.name;
+  $("fsub").textContent = fmtBytes(f.size);
+  audio.src = URL.createObjectURL(f);
+  $("play").disabled = false;
+  peaks = null;
+  drawWave();
+  try {   // Waveform preview is best-effort: the server may decode formats the browser cannot.
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = await ctx.decodeAudioData(await f.arrayBuffer());
+    ctx.close();
+    peaks = computePeaks(buf.getChannelData(0), 160);
+    $("fsub").textContent = `${fmtBytes(f.size)} · ${fmtTime(buf.duration)}`;
+  } catch { peaks = null; }
+  drawWave();
 });
+
 ["dragover", "dragenter"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, () => drop.classList.remove("over")));
 drop.addEventListener("drop", (ev) => {
@@ -78,14 +309,92 @@ drop.addEventListener("drop", (ev) => {
   fileInput.dispatchEvent(new Event("change"));
 });
 
-function sparkline(scores, thr) {
+// ---------- waveform ----------
+function computePeaks(data, n) {
+  const size = Math.floor(data.length / n) || 1, out = [];
+  for (let i = 0; i < n; i++) {
+    let m = 0;
+    for (let j = i * size; j < Math.min((i + 1) * size, data.length); j++) m = Math.max(m, Math.abs(data[j]));
+    out.push(m);
+  }
+  const top = Math.max(...out) || 1;
+  return out.map((v) => v / top);
+}
+
+function drawWave() {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w) return;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext("2d");
+  g.scale(dpr, dpr);
+  const bars = peaks || Array.from({ length: 160 }, (_, i) => 0.15 + 0.1 * Math.abs(Math.sin(i / 3)));
+  const bw = w / bars.length, progress = audio.duration ? audio.currentTime / audio.duration : 0;
+  const grad = g.createLinearGradient(0, 0, w, 0);
+  grad.addColorStop(0, verdictTone || css("--accent"));
+  grad.addColorStop(1, verdictTone || css("--accent2"));
+  g.fillStyle = grad;
+  bars.forEach((v, i) => {   // played part at full strength, the rest dimmed
+    const bh = Math.max(2, v * (h - 4));
+    g.globalAlpha = i / bars.length < progress ? 1 : peaks ? 0.45 : 0.2;
+    g.fillRect(i * bw + 0.75, (h - bh) / 2, Math.max(1, bw - 1.5), bh);
+  });
+}
+
+const playIcon = '<path d="M7 4v16l13-8z"/>', pauseIcon = '<path d="M6 4h4v16H6zm8 0h4v16h-4z"/>';
+$("play").addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()));
+audio.addEventListener("play", () => { $("playicon").innerHTML = pauseIcon; tick(); });
+audio.addEventListener("pause", () => { $("playicon").innerHTML = playIcon; });
+audio.addEventListener("ended", () => { $("playicon").innerHTML = playIcon; drawWave(); });
+function tick() { drawWave(); if (!audio.paused) requestAnimationFrame(tick); }
+$("wave").addEventListener("click", (ev) => {
+  if (!audio.duration) return;
+  const r = canvas.getBoundingClientRect();
+  audio.currentTime = ((ev.clientX - r.left) / r.width) * audio.duration;
+  drawWave();
+});
+window.addEventListener("resize", drawWave);
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", drawWave);
+
+// ---------- prediction ----------
+function gauge(p, thr) {
+  const r = 46, c = 2 * Math.PI * r;
+  const tx = 50 + r * Math.cos(2 * Math.PI * thr), ty = 50 + r * Math.sin(2 * Math.PI * thr);
+  const ix = 50 + (r - 9) * Math.cos(2 * Math.PI * thr), iy = 50 + (r - 9) * Math.sin(2 * Math.PI * thr);
+  return `<div class="gauge" role="img" aria-label="P(spoof) ${pct(p)}, threshold ${pct(thr)}">
+    <svg viewBox="0 0 100 100">
+      <circle class="track" cx="50" cy="50" r="${r}" fill="none" stroke-width="8"/>
+      <circle class="val" cx="50" cy="50" r="${r}" fill="none" stroke-width="8"
+              stroke-dasharray="${c}" stroke-dashoffset="${c}" data-target="${c * (1 - p)}"/>
+      <line class="thr" x1="${ix}" y1="${iy}" x2="${tx + (tx - 50) * 0.12}" y2="${ty + (ty - 50) * 0.12}" stroke-width="2"/>
+    </svg>
+    <b><span data-count="${p}">0.0%</span><small>P(spoof)</small></b>
+  </div>`;
+}
+
+function timeline(scores, thr, duration) {
   if (scores.length < 2) return "";
-  const w = 600, h = 60, step = w / (scores.length - 1), y = (s) => h - s * h;
-  const pts = scores.map((s, i) => `${(i * step).toFixed(1)},${y(s).toFixed(1)}`).join(" ");
-  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="P(spoof) per 4-second window">
-    <line x1="0" x2="${w}" y1="${y(thr)}" y2="${y(thr)}" stroke="currentColor" stroke-dasharray="4 4" opacity=".4"/>
-    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>
-  </svg>`;
+  const bars = scores.map((s, i) =>
+    `<span title="Window ${i + 1}: ${pct(s)}" style="--h:${Math.max(3, s * 100)}%;--c:var(${s >= thr ? "--fake" : "--real"});--d:${i * 30}ms"></span>`).join("");
+  return `<div class="timeline">
+    <h3><span>P(spoof) per 4-second window</span><span>– – threshold</span></h3>
+    <div class="bars">${bars}<div class="line" style="bottom:${thr * 100}%"></div></div>
+    <div class="axis"><span>0:00</span><span>${fmtTime(duration)}</span></div>
+  </div>`;
+}
+
+function animateIn() {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    result.querySelectorAll(".val").forEach((el) => el.setAttribute("stroke-dashoffset", el.dataset.target));
+  }));
+  result.querySelectorAll("[data-count]").forEach((el) => {
+    const target = +el.dataset.count, t0 = performance.now(), dur = 1100;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = pct(target * e);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
 }
 
 $("form").addEventListener("submit", async (ev) => {
@@ -93,38 +402,56 @@ $("form").addEventListener("submit", async (ev) => {
   const body = new FormData();
   body.append("file", fileInput.files[0]);
   go.disabled = true;
-  result.innerHTML = "<p>Analysing…</p>";
+  card.classList.add("busy");
+  $("golabel").textContent = "Analysing…";
+  result.innerHTML = "";
   try {
     const r = await fetch("predict", { method: "POST", body });
-    const d = await r.json();
+    const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.detail || r.statusText);
     const fake = d.label === "spoof";
-    result.innerHTML = `
-      <div class="verdict" style="color:var(${fake ? "--fake" : "--real"})">
-        ${fake ? "Likely synthetic (spoof)" : "Likely real (bona fide)"}</div>
-      <div class="bar"><span class="thr" style="left:${pct(d.threshold)}"></span>
-        <span class="marker" style="left:${pct(d.p_spoof)}"></span></div>
-      <div class="scale"><span>real</span><span>fake</span></div>
-      <dl>
-        <dt>P(spoof)</dt><dd>${d.p_spoof.toFixed(4)}</dd>
-        <dt>Threshold</dt><dd>${d.threshold.toFixed(4)}</dd>
-        <dt>Duration</dt><dd>${d.duration_s.toFixed(1)} s in ${d.n_windows} window(s)</dd>
-        <dt>Latency</dt><dd>${d.latency_ms.toFixed(0)} ms</dd>
+    const tone = fake ? "--fake" : "--real";
+    const margin = Math.abs(d.p_spoof - d.threshold);
+    const confidence = margin > 0.3 ? "high" : margin > 0.1 ? "moderate" : "low";
+    result.innerHTML = `<div class="res" style="--tone:var(${tone});--tone-soft:var(${tone}-soft)">
+      <div class="verdict">
+        ${gauge(d.p_spoof, d.threshold)}
+        <div>
+          <span class="tag">${fake ? "⚠ Spoof" : "✓ Bona fide"}</span>
+          <h2>${fake ? "Likely synthetic speech" : "Likely real human speech"}</h2>
+          <p>The score is ${margin < 0.005 ? "right at" : d.p_spoof > d.threshold ? "above" : "below"} the decision threshold of
+             ${pct(d.threshold)}, so confidence is <b>${confidence}</b>.</p>
+        </div>
+      </div>
+      <dl class="stats">
+        <div class="stat"><dt>P(spoof)</dt><dd>${d.p_spoof.toFixed(4)}</dd></div>
+        <div class="stat"><dt>Threshold</dt><dd>${d.threshold.toFixed(4)}</dd></div>
+        <div class="stat"><dt>Duration</dt><dd>${d.duration_s.toFixed(1)} s · ${d.n_windows}w</dd></div>
+        <div class="stat"><dt>Latency</dt><dd>${d.latency_ms.toFixed(0)} ms</dd></div>
       </dl>
-      ${sparkline(d.window_scores, d.threshold)}`;
+      ${timeline(d.window_scores, d.threshold, d.duration_s)}
+    </div>`;
+    verdictTone = css(tone);
+    drawWave();
+    animateIn();
   } catch (e) {
-    result.innerHTML = `<p class="err"></p>`;
-    result.firstChild.textContent = "Error: " + e.message;
+    result.innerHTML = `<div class="err res" role="alert"><b>!</b><span></span></div>`;
+    result.querySelector(".err span").textContent = "Could not analyse this file: " + e.message;
   } finally {
+    card.classList.remove("busy");
+    $("golabel").textContent = "Analyse clip";
     go.disabled = !fileInput.files[0];
   }
 });
 
+// ---------- model info ----------
 fetch("model-info").then((r) => r.json()).then((m) => {
-  const eer = Object.entries(m.eer || {}).map(([k, v]) => `${k} ${pct(v)}`).join(", ");
-  $("info").textContent = `Model ${m.exp_id} (${m.model} + ${m.frontend})` + (eer ? ` · EER ${eer}` : "") +
-    ". A research demo: scores are not proof of authenticity.";
-}).catch(() => { $("info").textContent = ""; });
+  $("live").classList.add("on");
+  $("live").title = "Model loaded";
+  const chip = (k, v) => `<span class="chip">${k} <b>${v}</b></span>`;
+  const eer = Object.entries(m.eer || {}).map(([k, v]) => chip(`EER ${k}`, pct(v)));
+  $("chips").innerHTML = [chip("model", `${m.model} + ${m.frontend}`), chip("run", m.exp_id), ...eer].join("");
+}).catch(() => { $("live").title = "Model info unavailable"; });
 </script>
 </body>
 </html>
