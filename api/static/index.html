@@ -4,72 +4,266 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SpoofSentinel</title>
+<link rel="icon" href="static/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="static/favicon-64.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="static/apple-touch-icon.png">
+<meta name="description" content="Check whether a voice recording is real or AI-generated (student project demo).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
 <style>
-  :root { --bg:#f7f7f5; --card:#fff; --ink:#1d1d1b; --muted:#66665f; --line:#deded8;
-          --real:#1f7a4d; --fake:#b3261e; --accent:#2b5fd9; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#141413; --card:#1e1e1c; --ink:#ececea; --muted:#a3a39b; --line:#33332f;
-            --real:#4fbf87; --fake:#f07167; --accent:#7aa2ff; }
+  :root {
+    /* Type: major third (1.25) from a 17px serif body. */
+    --serif: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif;
+    --mono:  "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    --step--2: .68rem; --step--1: .85rem; --step-0: 1.0625rem;
+    --step-1: 1.328rem; --step-2: 1.66rem; --step-3: 2.075rem;
+
+    /* Space: 4px base. */
+    --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem; --s8: 4.5rem;
+
+    /* Colour: warm paper and ink, plus one semantic pair (Okabe–Ito blue / vermilion,
+       darkened for text contrast). There is no other hue; actions use the ink colour. */
+    --paper: #faf8f3; --ink: #1b1a17; --ink-2: #4a463e; --ink-3: #6f6a60; --line: #d8d2c4; --wash: #f1ede4;
+    --real: #0a62a3; --spoof: #b04600;
+    --real-tint: rgba(10, 98, 163, .08); --spoof-tint: rgba(176, 70, 0, .08);
+
+    --radius: 2px;
+    --dur-fast: 120ms; --dur: 220ms; --ease: cubic-bezier(.2, 0, 0, 1);
+    color-scheme: light dark;
   }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #17160f; --ink: #ebe7dc; --ink-2: #bdb7aa; --ink-3: #958f82; --line: #3a372e; --wash: #201f18;
+      --real: #5aaee6; --spoof: #ef8a4c;
+      --real-tint: rgba(90, 174, 230, .10); --spoof-tint: rgba(239, 138, 76, .10);
+    }
+  }
+
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink);
-         font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width:640px; margin:0 auto; padding:40px 16px; }
-  h1 { font-size:1.6rem; margin:0 0 4px; }
-  p.sub { color:var(--muted); margin:0 0 24px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
-  label.drop { display:block; border:2px dashed var(--line); border-radius:10px; padding:28px 16px;
-               text-align:center; cursor:pointer; color:var(--muted); }
-  label.drop:focus-within, label.drop.over { border-color:var(--accent); color:var(--ink); }
-  input[type=file] { position:absolute; opacity:0; width:1px; height:1px; }
-  button { margin-top:16px; width:100%; padding:12px; border:0; border-radius:8px; font-size:1rem;
-           background:var(--accent); color:#fff; cursor:pointer; }
-  button:disabled { opacity:.5; cursor:default; }
-  #result { margin-top:20px; }
-  .verdict { font-size:1.4rem; font-weight:600; }
-  .bar { position:relative; height:12px; border-radius:6px; margin:12px 0 4px;
-         background:linear-gradient(90deg, var(--real), var(--fake)); }
-  .marker { position:absolute; top:-5px; width:4px; height:22px; border-radius:2px;
-            background:var(--ink); transform:translateX(-2px); }
-  .thr { position:absolute; top:-3px; width:2px; height:18px; background:var(--card); opacity:.9; }
-  .scale { display:flex; justify-content:space-between; color:var(--muted); font-size:.85rem; }
-  dl { display:grid; grid-template-columns:auto 1fr; gap:4px 16px; margin:16px 0 0; font-size:.95rem; }
-  dt { color:var(--muted); }
-  dd { margin:0; font-variant-numeric:tabular-nums; }
-  svg { width:100%; height:60px; margin-top:12px; }
-  .err { color:var(--fake); }
-  footer { color:var(--muted); font-size:.85rem; margin-top:24px; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 400 var(--step-0)/1.6 var(--serif); font-optical-sizing: auto;
+         -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  main { max-width: 46rem; margin: 0 auto; padding: var(--s8) var(--s4) var(--s7); }
+  ::selection { background: var(--ink); color: var(--paper); }
+
+  .mono, .label { font-family: var(--mono); }
+  .label { font-size: var(--step--2); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+
+  /* Title block */
+  header { padding-bottom: var(--s5); border-bottom: 1px solid var(--ink); }
+  h1 { font-size: var(--step-3); font-weight: 600; line-height: 1.15; letter-spacing: -.01em; margin: var(--s2) 0 var(--s3); }
+  .byline { margin: 0; color: var(--ink-2); font-size: var(--step--1); }
+  .status { display: inline-flex; align-items: center; gap: var(--s2); }
+  .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); }
+  .status.ok::before { background: var(--real); }
+
+  .abstract { margin: var(--s5) 0 0; color: var(--ink-2); }
+  .abstract b { color: var(--ink); font-weight: 600; font-variant: small-caps; letter-spacing: .03em; margin-right: var(--s1); }
+
+  h2 { font-size: var(--step-1); font-weight: 600; margin: var(--s7) 0 var(--s4); display: flex; gap: var(--s3); align-items: baseline; }
+  h2 .num { font-family: var(--mono); font-size: var(--step--1); font-weight: 500; color: var(--ink-3); }
+
+  /* Input */
+  label.drop { display: block; border: 1px dashed var(--ink-3); border-radius: var(--radius);
+               padding: var(--s6) var(--s4); text-align: center; cursor: pointer; color: var(--ink-2);
+               transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+  label.drop:hover, label.drop.over { background: var(--wash); border-color: var(--ink); }
+  label.drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+  label.drop u { color: var(--ink); text-underline-offset: 3px; }
+  label.drop small { display: block; margin-top: var(--s1); font: var(--step--1) var(--mono); color: var(--ink-3); }
+  input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+
+  .clip { display: none; margin-top: var(--s4); }
+  .clip.show { display: block; }
+  .clip-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); }
+  .clip-name { font-family: var(--mono); font-size: var(--step--1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clip-meta { font-family: var(--mono); font-size: var(--step--1); color: var(--ink-3); white-space: nowrap; }
+  .wave { position: relative; height: 56px; margin-top: var(--s2); border-bottom: 1px solid var(--line); cursor: pointer; }
+  .wave canvas { width: 100%; height: 100%; display: block; }
+  .progress { position: absolute; left: 0; bottom: -1px; height: 1px; width: 0; background: var(--ink); }
+  .busy .progress { width: 30%; animation: slide 1.2s var(--ease) infinite; }
+  @keyframes slide { from { left: -30%; } to { left: 100%; } }
+
+  .actions { display: flex; gap: var(--s3); margin-top: var(--s4); }
+  button { font: 500 var(--step--1)/1 var(--mono); letter-spacing: .02em; padding: var(--s3) var(--s5);
+           border-radius: var(--radius); cursor: pointer; border: 1px solid var(--ink);
+           transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { cursor: default; opacity: .4; }
+  .primary { background: var(--ink); color: var(--paper); flex: 1; }
+  .primary:hover:not(:disabled) { background: var(--ink-2); border-color: var(--ink-2); }
+  .primary[aria-busy=true] { opacity: 1; background: var(--ink-2); border-color: var(--ink-2); }
+  .secondary { background: transparent; color: var(--ink); min-width: 6.5rem; }
+  .secondary:hover:not(:disabled) { background: var(--wash); }
+
+  /* Results */
+  #result:empty { display: none; }
+  .fade { animation: fade var(--dur) var(--ease) both; }
+  @keyframes fade { from { opacity: 0; } }
+  .verdict { font-size: var(--step-2); line-height: 1.3; margin: 0 0 var(--s2); }
+  .verdict em { font-style: normal; font-weight: 600; color: var(--tone); }
+  .verdict-sub { margin: 0; color: var(--ink-2); }
+
+  figure { margin: var(--s6) 0 0; }
+  figure svg { display: block; width: 100%; height: auto; overflow: visible; }
+  figcaption { margin-top: var(--s2); font-size: var(--step--1); color: var(--ink-2); line-height: 1.5; }
+  figcaption b, .caption b { color: var(--ink); font-weight: 600; }
+  svg text { font-family: var(--mono); font-size: 11px; fill: var(--ink-3); }
+  svg .ink { fill: var(--ink); }
+  svg .axis { stroke: var(--ink); stroke-width: 1; }
+  svg .tick { stroke: var(--ink-3); stroke-width: 1; }
+  svg .thr { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; }
+  svg .grid { stroke: var(--line); stroke-width: 1; }
+
+  /* booktabs-style tables */
+  .caption { font-size: var(--step--1); color: var(--ink-2); margin: var(--s6) 0 var(--s2); }
+  table { width: 100%; border-collapse: collapse; font-size: var(--step--1);
+          border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
+  th, td { text-align: left; padding: var(--s2) var(--s3) var(--s2) 0; vertical-align: baseline; }
+  thead th { font-weight: 600; border-bottom: 1px solid var(--ink); }
+  td.n, th.n { text-align: right; padding-right: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  td .note { color: var(--ink-3); }
+
+  .err { border-left: 2px solid var(--spoof); padding: var(--s2) var(--s4); color: var(--ink); background: var(--spoof-tint); }
+
+  ol.method { padding-left: var(--s5); margin: 0; color: var(--ink-2); }
+  ol.method li { margin-bottom: var(--s2); padding-left: var(--s1); }
+  ol.method li::marker { font-family: var(--mono); font-size: var(--step--1); color: var(--ink-3); }
+
+  details { margin-top: var(--s5); font-size: var(--step--1); color: var(--ink-2); }
+  summary { cursor: pointer; font-family: var(--mono); color: var(--ink); }
+  summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  a { color: inherit; text-underline-offset: 3px; }
+  #model-table td:last-child { color: var(--ink-2); }
+  #model-table .n { padding-right: var(--s5); white-space: nowrap; }
+  .verdict-sub b { color: var(--tone); }
+
+  footer { margin-top: var(--s7); padding-top: var(--s4); border-top: 1px solid var(--line);
+           font-size: var(--step--1); color: var(--ink-3); }
+  footer p { margin: 0 0 var(--s2); }
+
+  @media (max-width: 34rem) {
+    main { padding-top: var(--s7); }
+    h1 { font-size: var(--step-2); }
+    .verdict { font-size: var(--step-1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <h1>SpoofSentinel</h1>
-  <p class="sub">Upload a speech clip (WAV, FLAC, OGG or MP3, up to 60 s) to check whether it is real or synthetic.</p>
+  <header>
+    <div class="label">CS455 Deep Learning · Student project</div>
+    <h1>SpoofSentinel: is this voice real or AI-generated?</h1>
+    <p class="byline">Air University Multan · <span class="status mono" id="status">getting ready</span></p>
+    <p class="abstract">Upload a recording of someone speaking. SpoofSentinel listens to it and estimates whether
+      the voice belongs to a real person or was generated by AI, for example by text-to-speech or voice-cloning
+      software. Please read <a href="#h-trust">how reliable it is</a> before relying on an answer.</p>
+  </header>
 
-  <div class="card">
-    <form id="form">
+  <section aria-labelledby="h-input">
+    <h2 id="h-input"><span class="num">1</span> Upload a recording</h2>
+    <form id="form" class="input">
       <label class="drop" id="drop">
         <input type="file" id="file" accept=".wav,.flac,.ogg,.mp3,audio/*" required>
-        <span id="fname">Choose or drop an audio file</span>
+        <span><u>Choose an audio file</u> or drag it here</span>
+        <small>WAV · FLAC · OGG · MP3, up to 60 seconds</small>
       </label>
-      <button id="go" type="submit" disabled>Analyse</button>
-    </form>
-    <div id="result" aria-live="polite"></div>
-  </div>
 
-  <footer id="info">Loading model info…</footer>
+      <div class="clip" id="clip">
+        <div class="clip-head">
+          <span class="clip-name" id="fname"></span>
+          <span class="clip-meta" id="fmeta"></span>
+        </div>
+        <div class="wave" id="wave" title="Click to seek">
+          <canvas id="canvas" aria-hidden="true"></canvas>
+          <div class="progress"></div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="secondary" id="play" disabled>Play</button>
+        <button type="submit" class="primary" id="go" disabled>Check this voice</button>
+      </div>
+    </form>
+  </section>
+
+  <section aria-labelledby="h-result" id="result-section" hidden>
+    <h2 id="h-result"><span class="num">2</span> Result</h2>
+    <div id="result" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="h-trust">
+    <h2 id="h-trust"><span class="num" id="trust-num">2</span> How reliable is it?</h2>
+    <p>We tested the detector on recordings it never heard while it was learning. <b>Right answers</b> is how often
+      this app, with its fixed cut-off, gave the correct answer, counting real and fake recordings equally; 50% is no
+      better than tossing a coin. <b>Error rate</b> is the standard score researchers use to compare detectors
+      (the equal error rate): the share of mistakes at the best possible cut-off for that test, so lower is better.</p>
+    <table id="model-table" hidden>
+      <thead><tr><th>Tested on</th><th class="n">Right answers</th><th class="n">Error rate</th><th>What this means</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="err" id="trust-note" hidden><b>In short:</b> it works well on the kind of AI voices it was trained on,
+      is noticeably less accurate on newer voice generators, and is close to guessing on everyday recordings
+      from the internet, where it often calls real voices fake. Treat its answer as a hint, not as proof.</p>
+
+    <h2 id="h-how"><span class="num" id="how-num">3</span> How it works</h2>
+    <ol class="method">
+      <li>Your file is read in memory and never saved.</li>
+      <li>The recording is cut into overlapping 4-second slices, and each slice gets a fake-voice score from 0% to 100%.</li>
+      <li>The slice scores are averaged. If the average is above the cut-off, the voice is labelled as likely AI-generated.</li>
+    </ol>
+
+    <details>
+      <summary>Technical details (for reviewers)</summary>
+      <p id="tech"></p>
+    </details>
+  </section>
+
+  <footer>
+    <p>A student research demonstration. A score is evidence, not proof that a recording is real or fake.</p>
+  </footer>
 </main>
+
+<audio id="audio" preload="auto" hidden></audio>
 
 <script>
 const $ = (id) => document.getElementById(id);
-const fileInput = $("file"), go = $("go"), result = $("result"), drop = $("drop");
+const fileInput = $("file"), go = $("go"), playBtn = $("play"), result = $("result"), drop = $("drop");
+const audio = $("audio"), canvas = $("canvas");
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const pct = (x) => (100 * x).toFixed(1) + "%";
+const f4 = (x) => x.toFixed(4);
+const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const fmtBytes = (n) => (n < 1024 ** 2 ? (n / 1024).toFixed(0) + " KB" : (n / 1024 ** 2).toFixed(1) + " MB");
+const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let peaks = null;
 
-fileInput.addEventListener("change", () => {
+// ---------- input ----------
+fileInput.addEventListener("change", async () => {
   const f = fileInput.files[0];
-  $("fname").textContent = f ? f.name : "Choose or drop an audio file";
-  go.disabled = !f;
+  go.disabled = playBtn.disabled = !f;
+  $("clip").classList.toggle("show", !!f);
+  if (!f) return;
+  $("fname").textContent = f.name;
+  $("fmeta").textContent = fmtBytes(f.size);
+  audio.src = URL.createObjectURL(f);
+  peaks = null;
+  drawWave();
+  try {   // Preview only: the server may decode formats the browser cannot.
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = await ctx.decodeAudioData(await f.arrayBuffer());
+    ctx.close();
+    peaks = computePeaks(buf.getChannelData(0), 200);
+    $("fmeta").textContent = `${fmtBytes(f.size)} · ${fmtTime(buf.duration)}`;
+  } catch { peaks = null; }
+  drawWave();
 });
+
 ["dragover", "dragenter"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, () => drop.classList.remove("over")));
 drop.addEventListener("drop", (ev) => {
@@ -78,53 +272,193 @@ drop.addEventListener("drop", (ev) => {
   fileInput.dispatchEvent(new Event("change"));
 });
 
-function sparkline(scores, thr) {
-  if (scores.length < 2) return "";
-  const w = 600, h = 60, step = w / (scores.length - 1), y = (s) => h - s * h;
-  const pts = scores.map((s, i) => `${(i * step).toFixed(1)},${y(s).toFixed(1)}`).join(" ");
-  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="P(spoof) per 4-second window">
-    <line x1="0" x2="${w}" y1="${y(thr)}" y2="${y(thr)}" stroke="currentColor" stroke-dasharray="4 4" opacity=".4"/>
-    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+function computePeaks(data, n) {
+  const size = Math.max(1, Math.floor(data.length / n)), out = [];
+  for (let i = 0; i < n; i++) {
+    let m = 0;
+    for (let j = i * size; j < Math.min((i + 1) * size, data.length); j++) m = Math.max(m, Math.abs(data[j]));
+    out.push(m);
+  }
+  const top = Math.max(...out) || 1;
+  return out.map((v) => v / top);
+}
+
+function drawWave() {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w) return;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext("2d");
+  g.scale(dpr, dpr);
+  if (!peaks) return;
+  const bw = w / peaks.length, played = audio.duration ? audio.currentTime / audio.duration : 0;
+  peaks.forEach((v, i) => {   // played part in ink, the rest in tertiary ink
+    const bh = Math.max(1, v * (h - 6));
+    g.fillStyle = i / peaks.length < played ? css("--ink") : css("--ink-3");
+    g.globalAlpha = i / peaks.length < played ? 1 : 0.55;
+    g.fillRect(i * bw, (h - bh) / 2, Math.max(1, bw - 1), bh);
+  });
+}
+
+playBtn.addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()));
+audio.addEventListener("play", () => { playBtn.textContent = "Pause"; tick(); });
+audio.addEventListener("pause", () => { playBtn.textContent = "Play"; drawWave(); });
+function tick() { drawWave(); if (!audio.paused) requestAnimationFrame(tick); }
+$("wave").addEventListener("click", (ev) => {
+  if (!audio.duration) return;
+  const r = canvas.getBoundingClientRect();
+  audio.currentTime = ((ev.clientX - r.left) / r.width) * audio.duration;
+  drawWave();
+});
+window.addEventListener("resize", drawWave);
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", drawWave);
+
+// ---------- figures ----------
+// Figures are drawn at the column's real pixel width so their labels keep their size on phones.
+const figWidth = () => Math.max(300, Math.round($("result-section").clientWidth || 640));
+
+// The overall fake-voice score on a 0–100% line, shaded by which answer each side gives.
+function scoreLine(p, thr) {
+  const W = figWidth(), L = 16, R = W - 16, y = 44, x = (v) => L + v * (R - L);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) =>
+    `<line class="tick" x1="${x(t)}" x2="${x(t)}" y1="${y}" y2="${y + 5}"/>
+     <text x="${x(t)}" y="${y + 18}" text-anchor="middle">${t * 100}%</text>`).join("");
+  const tone = p >= thr ? "--spoof" : "--real";
+  return `<svg viewBox="0 0 ${W} 72" role="img" aria-label="Fake-voice score ${pct(p)}, cut-off ${pct(thr)}">
+    <rect x="${L}" y="${y - 22}" width="${x(thr) - L}" height="22" style="fill:var(--real-tint)"/>
+    <rect x="${x(thr)}" y="${y - 22}" width="${R - x(thr)}" height="22" style="fill:var(--spoof-tint)"/>
+    <text x="${L + 4}" y="${y - 8}" style="fill:var(--real)">real</text>
+    <text x="${R - 4}" y="${y - 8}" text-anchor="end" style="fill:var(--spoof)">AI-generated</text>
+    <line class="axis" x1="${L}" x2="${R}" y1="${y}" y2="${y}"/>
+    ${ticks}
+    <line class="thr" x1="${x(thr)}" x2="${x(thr)}" y1="${y - 30}" y2="${y + 5}"/>
+    <text x="${x(thr)}" y="${y - 33}" text-anchor="middle" class="ink">cut-off</text>
+    <circle cx="${x(p)}" cy="${y}" r="6" style="fill:var(${tone});stroke:var(--paper);stroke-width:2"/>
   </svg>`;
 }
 
+// The score of each 4-second slice, with the cut-off line.
+function windowPlot(scores, thr) {
+  const W = figWidth(), H = 170, L = 36, R = W - 8, T = 8, B = 140, n = scores.length;
+  const x = (i) => (n === 1 ? (L + R) / 2 : L + 10 + (i * (R - L - 20)) / (n - 1)), y = (v) => B - v * (B - T);
+  const grid = [0, 0.5, 1].map((v) =>
+    `<line class="grid" x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}"/>
+     <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`).join("");
+  const every = Math.ceil(n / Math.floor((R - L) / 36));   // keep x labels at least 36 px apart
+  const stems = scores.map((s, i) => {
+    const c = s >= thr ? "--spoof" : "--real";
+    const lbl = i % every === 0 || i === n - 1 ? `<text x="${x(i)}" y="${B + 16}" text-anchor="middle">${i + 1}</text>` : "";
+    return `<line x1="${x(i)}" x2="${x(i)}" y1="${B}" y2="${y(s)}" style="stroke:var(${c});stroke-width:1.5"/>
+      <circle cx="${x(i)}" cy="${y(s)}" r="3.5" style="fill:var(${c})"><title>Slice ${i + 1}: ${pct(s)}</title></circle>${lbl}`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Fake-voice score of each of ${n} slices">
+    ${grid}
+    <line class="axis" x1="${L}" x2="${R}" y1="${B}" y2="${B}"/>
+    <line class="thr" x1="${L}" x2="${R}" y1="${y(thr)}" y2="${y(thr)}"/>
+    <text x="${R}" y="${y(thr) - 5}" text-anchor="end" class="ink">cut-off</text>
+    ${stems}
+    <text x="${(L + R) / 2}" y="${H - 2}" text-anchor="middle">4-second slice</text>
+  </svg>`;
+}
+
+// ---------- prediction ----------
 $("form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const body = new FormData();
   body.append("file", fileInput.files[0]);
   go.disabled = true;
-  result.innerHTML = "<p>Analysing…</p>";
+  go.setAttribute("aria-busy", "true");
+  go.textContent = "Listening…";
+  $("clip").classList.add("busy");
   try {
     const r = await fetch("predict", { method: "POST", body });
-    const d = await r.json();
+    const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.detail || r.statusText);
-    const fake = d.label === "spoof";
-    result.innerHTML = `
-      <div class="verdict" style="color:var(${fake ? "--fake" : "--real"})">
-        ${fake ? "Likely synthetic (spoof)" : "Likely real (bona fide)"}</div>
-      <div class="bar"><span class="thr" style="left:${pct(d.threshold)}"></span>
-        <span class="marker" style="left:${pct(d.p_spoof)}"></span></div>
-      <div class="scale"><span>real</span><span>fake</span></div>
-      <dl>
-        <dt>P(spoof)</dt><dd>${d.p_spoof.toFixed(4)}</dd>
-        <dt>Threshold</dt><dd>${d.threshold.toFixed(4)}</dd>
-        <dt>Duration</dt><dd>${d.duration_s.toFixed(1)} s in ${d.n_windows} window(s)</dd>
-        <dt>Latency</dt><dd>${d.latency_ms.toFixed(0)} ms</dd>
-      </dl>
-      ${sparkline(d.window_scores, d.threshold)}`;
+    render(d);
   } catch (e) {
-    result.innerHTML = `<p class="err"></p>`;
-    result.firstChild.textContent = "Error: " + e.message;
+    showSection(true);
+    result.innerHTML = `<p class="err fade" role="alert"></p>`;
+    result.firstChild.textContent = "Could not analyse this file: " + e.message;
   } finally {
+    $("clip").classList.remove("busy");
+    go.removeAttribute("aria-busy");
+    go.textContent = "Check this voice";
     go.disabled = !fileInput.files[0];
   }
 });
 
+function render(d) {
+  const spoof = d.label === "spoof";
+  const tone = spoof ? "--spoof" : "--real";
+  const multi = d.window_scores.length > 1;
+  showSection(true);
+  result.innerHTML = `<div class="fade" style="--tone:var(${tone})">
+    <p class="verdict">${spoof ? "This voice is likely <em>AI-generated</em>." : "This voice is likely <em>real</em>."}</p>
+    <p class="verdict-sub">Fake-voice score: <b>${pct(d.p_spoof)}</b>. Recordings scoring above
+      ${pct(d.threshold)} are labelled AI-generated. This is a hint, not proof: see
+      <a href="#h-trust">how reliable it is</a>.</p>
+
+    <figure>
+      ${scoreLine(d.p_spoof, d.threshold)}
+      <figcaption>Where this recording lands. The dot is its fake-voice score; the dashed line is the cut-off
+        between the two answers.</figcaption>
+    </figure>
+
+    ${multi ? `<figure>
+      ${windowPlot(d.window_scores, d.threshold)}
+      <figcaption>The recording was checked in ${d.n_windows} overlapping 4-second slices. Each dot is one
+        slice's score; the answer above uses their average.</figcaption>
+    </figure>` : ""}
+
+    <table>
+      <tbody>
+        <tr><td>Length of recording</td><td class="n">${d.duration_s.toFixed(1)} s</td></tr>
+        <tr><td>Slices checked</td><td class="n">${d.n_windows}</td></tr>
+        <tr><td>Time taken</td><td class="n">${d.latency_ms.toFixed(0)} ms</td></tr>
+      </tbody>
+    </table>
+  </div>`;
+  result.closest("section").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+}
+
+// Section numbers shift when the Result section appears.
+function showSection(on) {
+  $("result-section").hidden = !on;
+  $("trust-num").textContent = on ? "3" : "2";
+  $("how-num").textContent = on ? "4" : "3";
+}
+
+// ---------- reliability (from the served model's own test results) ----------
+const TESTS = {
+  dev: "AI voices from the same generators it learned from (the easy test)",
+  eval: "AI voices from 13 other generators, 11 of which it never saw while learning",
+  itw: "Real and fake recordings of public figures collected from the internet",
+};
+// Plain reading of the app's balanced accuracy; 50% is chance for this two-way decision.
+function meaning(acc) {
+  if (acc >= 0.995) return "Almost never wrong.";
+  if (acc < 0.65) return "Close to guessing. Do not trust it on recordings like these.";
+  return `Right for about ${Math.round(100 * acc)} recordings in 100.`;
+}
+
 fetch("model-info").then((r) => r.json()).then((m) => {
-  const eer = Object.entries(m.eer || {}).map(([k, v]) => `${k} ${pct(v)}`).join(", ");
-  $("info").textContent = `Model ${m.exp_id} (${m.model} + ${m.frontend})` + (eer ? ` · EER ${eer}` : "") +
-    ". A research demo: scores are not proof of authenticity.";
-}).catch(() => { $("info").textContent = ""; });
+  $("status").textContent = "ready";
+  $("status").classList.add("ok");
+  const eer = m.eer || {}, acc = m.balanced_accuracy || {};
+  const rows = Object.keys(TESTS).filter((k) => k in eer && k in acc);
+  if (rows.length) {
+    $("model-table").querySelector("tbody").innerHTML = rows.map((k) =>
+      `<tr><td>${TESTS[k]}</td><td class="n">${pct(acc[k])}</td><td class="n">${pct(eer[k])}</td><td>${meaning(acc[k])}</td></tr>`).join("");
+    $("model-table").hidden = false;
+    $("trust-note").hidden = !(acc.itw < 0.65);
+  }
+  $("tech").textContent = `Model ${m.exp_id}: ${m.model} on ${m.frontend} features, trained from scratch on ASVspoof 2019 LA. ` +
+    `The score is P(spoof), averaged over 4 s windows with a 2 s hop. The cut-off is the equal-error-rate (EER) threshold ` +
+    `on the development set (${m.threshold.toFixed(4)}), fixed before testing and used unchanged on every test set. ` +
+    `"Right answers" is the balanced accuracy at that cut-off (the mean of the accuracy on real and on fake recordings). ` +
+    `"Error rate" is the EER of each test set, the field's standard threshold-free measure. Tests: ASVspoof 2019 LA ` +
+    `development set (attacks A01–A06, the same ones as in training), evaluation set (attacks A07–A19) and the In-the-Wild ` +
+    `dataset. The evaluation and In-the-Wild sets were never used for training, model selection or choosing the cut-off.`;
+}).catch(() => { $("status").textContent = "model information unavailable"; });
 </script>
 </body>
 </html>

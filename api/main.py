@@ -2,7 +2,7 @@
 
     uvicorn api.main:app --host 0.0.0.0 --port 8000
 
-GET /health, GET /model-info, POST /predict (multipart `file`), GET / (demo page).
+GET /health, GET /model-info, POST /predict (multipart `file`), GET / (demo page), /static/* (page icons).
 Uploads are decoded in memory and never written to disk. There is no authentication:
 this is a course demo, not a production service.
 """
@@ -14,6 +14,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from api.inference import AudioTooLong, Detector, UndecodableAudio
 from spoofsentinel.config import load_config
@@ -64,3 +65,11 @@ def predict(request: Request, file: UploadFile = File(...),
 @app.get("/", include_in_schema=False)
 def index() -> FileResponse:
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> FileResponse:  # browsers ask for it at the root
+    return FileResponse(STATIC / "favicon.ico")
+
+
+app.mount("/static", StaticFiles(directory=STATIC), name="static")

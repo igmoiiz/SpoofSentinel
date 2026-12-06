@@ -48,6 +48,7 @@ class Detector:
             "frontend": self.cfg.frontend.name,
             "threshold": self.threshold,
             "eer": self.card.get("eer", {}),
+            "balanced_accuracy": self.card.get("balanced_accuracy", {}),
             "run": self.card.get("run"),
             "git_hash": self.card.get("git_hash"),
             "device": str(self.device),
