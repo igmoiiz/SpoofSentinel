@@ -125,6 +125,9 @@ ssl:
   model_id: microsoft/wavlm-base   # fallback: facebook/wav2vec2-base
   pooling: mean_std
   head_hidden: 256
+  layers: 13                       # WavLM-base: CNN output + 12 transformer layers
+  pooled_dim: 1536                 # mean + std of the 768-dim hidden state
+  audio_source: wave_cache         # where ssl_extract reads the audio (data.source of the other models)
 
 api:                               # service settings (ARCHITECTURE.md §6); the model comes from paths.api_model
   window_hop: 32000                # 2 s hop between 4 s (data.max_len) windows
@@ -139,5 +142,7 @@ plots:                             # spoofsentinel.plots → reports/figures (re
     architectures: [E01, E05, E13, E14]
     regularisation: [E01, E06, E07a, E07b, E08a, E08b]
     shortcut: [E01, E09b, E09a]
+    augmentation: [E13, E17, E18, E19]
+    final: [E13, FINAL_s1, FINAL_s7, E20]
     optimisation: [E10_lr1e-3, E10_lr3e-4, E10_lr1e-4, E10_lr3e-5, E11_sgd, E12_bs16, E12_bs64]
   curves: [E07a, E07b]             # train vs dev loss curves (over/underfitting)

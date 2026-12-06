@@ -22,5 +22,11 @@
 | E12_bs64 | resnet18 | logspec | 0.5 | 0.06 | 11.81 | 37.66 | 11.76 | 37.60 | 0.0023 | 8 | 30.1 |
 | E13 | resnet18 | logspec | 1.0 | 0.01 | 10.09 | 53.09 | 10.08 | 53.08 | 0.0003 | 14 | 68.6 |
 | E14 | rawnet_lite | raw | 1.0 | 0.63 | 8.24 | 44.84 | 7.61 | 44.22 | 0.0197 | 12 | 68.0 |
+| E17 | resnet18 | logspec | 1.0 | 0.01 | 8.99 | 57.47 | 8.97 | 57.46 | 0.0011 | 10 | 53.6 |
+| E18 | resnet18 | logspec | 1.0 | 0.04 | 5.70 | 43.67 | 5.66 | 43.63 | 0.0012 | 19 | 84.8 |
+| E19 | resnet18 | logspec | 1.0 | 0.19 | 9.18 | 43.62 | 8.99 | 43.43 | 0.0085 | 6 | 39.8 |
+| E20 | ssl_head | none | 1.0 | 0.56 | 1.61 | 22.45 | 1.06 | 21.89 | 0.0111 | 26 | 3.8 |
+| FINAL_s1 | resnet18 | logspec | 1.0 | 0.08 | 12.00 | 43.27 | 11.92 | 43.19 | 0.0009 | 7 | 44.3 |
+| FINAL_s7 | resnet18 | logspec | 1.0 | 0.00 | 14.80 | 45.19 | 14.80 | 45.19 | 0.0001 | 16 | 71.0 |
 
 EER at the run's own EER threshold; gaps = split EER − dev EER. Eval-only rows re-score a trained checkpoint with an override (no training of their own).

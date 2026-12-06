@@ -28,7 +28,7 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from spoofsentinel.config import load_config, save_config
-from spoofsentinel.data.dataset import SpoofDataset
+from spoofsentinel.data.dataset import SpoofDataset, SSLFeatureDataset
 from spoofsentinel.data.manifests import load_manifest, stratified_subset
 from spoofsentinel.data.sampler import balanced_sampler, class_weights
 from spoofsentinel.metrics import compute_eer
@@ -78,8 +78,14 @@ def save_atomic(obj, path: Path) -> None:
 def make_loader(df, cfg, split: str, role: str, sampler=None) -> DataLoader:
     d = cfg.data
     train = role == "train"
+    if d.source == "ssl_cache":  # E20: features cached by spoofsentinel.ssl_extract
+        from spoofsentinel.ssl_extract import ssl_cache_dir
+
+        dataset = SSLFeatureDataset(df, ssl_cache_dir(cfg), split)
+    else:
+        dataset = SpoofDataset(df, cfg, split, role)
     return DataLoader(
-        SpoofDataset(df, cfg, split, role),
+        dataset,
         batch_size=cfg.train.batch_size if train else cfg.eval.batch_size,
         shuffle=train and sampler is None,
         sampler=sampler,

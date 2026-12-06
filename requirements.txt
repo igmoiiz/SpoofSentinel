@@ -23,6 +23,6 @@ uvicorn[standard]
 python-multipart
 pytest
 httpx                # FastAPI TestClient
+transformers         # E20 WavLM feature extraction only (D-36)
 # Optional, add only when the experiment needs it (log in DECISIONS.md):
-# transformers       # E20 SSL feature extraction
 # optuna             # E16 (optional)
