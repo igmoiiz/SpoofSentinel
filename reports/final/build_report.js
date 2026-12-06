@@ -209,7 +209,7 @@ add(H1("2. Data and Preprocessing"),
      ["itw", "test (real world)", cnt("itw", "bonafide"), cnt("itw", "spoof")]]
       .map(([s, role, b, sp]) => [s, role, b.toLocaleString("en-US"), sp.toLocaleString("en-US"), (sp / b).toFixed(2)]),
     [1200, 2900, 1500, 1500, 1800], "Dataset splits (counts computed from the protocol and metadata files)"),
-  P("Every file is decoded once, converted to 16 kHz mono and stored as 16-bit integers in a memory-mapped cache, which removed audio decoding from the training loop. During training each utterance is randomly cropped or repeat-padded to 4 s; at test time we take the first 4 s. Class imbalance is handled with a class-weighted cross-entropy loss whose weights are inversely proportional to the class frequencies of the training set."),
+  P("Every file is decoded once, converted to 16 kHz mono and stored as 16-bit integers in a memory-mapped cache, which removed audio decoding from the training loop. During training each utterance is randomly cropped or repeat-padded to 4 s; at test time we take the first 4 s. Class imbalance is handled with a class-weighted cross-entropy loss whose weights are inversely proportional to the class frequencies of the training set; Section 4.4 compares this with a class-balanced sampler."),
   P("The exploratory analysis in Phase 1 measured leading silence with an energy-based detector. The median leading silence of bona fide files is 0.73 s in both train and eval, whereas spoofed files have 0.34 s in train and only 0.03 s in eval. In ITW the pattern reverses: bona fide files have none and spoofed files 0.23 s. A model that learns \"long leading silence means bona fide\" would therefore look excellent on the eval partition and fail on ITW. Section 4.3 tests this directly."),
   P(`Our test-time crop makes this cue larger. Because dev, eval and ITW files are scored on their first 4 s, the leading silence of a file fills a median ${cropShare("eval", 0)}% of the model's input for bona fide eval files but only ${cropShare("eval", 1)}% for spoofed ones; in ITW the order is reversed (${cropShare("itw", 0)}% for bona fide, ${cropShare("itw", 1)}% for spoof). These shares are computed on the same 1,000-file-per-class samples as the silence figure.`),
   ...figure(EDA, "silence.png", 520, "Leading and trailing silence per split and class (EDA, Phase 1)."),
@@ -274,9 +274,11 @@ add(H2("4.3 Stage C: regularisation and the silence shortcut"),
 
 add(H2("4.4 Stage D: optimisation and hyperparameter tuning"),
   P(`Stage D tuned the Stage B winner, ResNet-18, on a fixed 50% attack-stratified subset of the training data so that the sweep fit the compute budget (Table 6). The sweep covered the learning rate, the optimiser (SGD with momentum against AdamW) and the batch size. Every variant landed within 0.2 points of the best development EER, so development loss decided, and the baseline (learning rate 1e-4, batch size 32, AdamW) kept the lowest loss (${Number(R("E10_lr1e-4").dev_loss).toFixed(4)}). The development set is close to saturated for this model: one misclassified bona fide file moves the EER by about 0.04 points. The test results vary much more than the development results. SGD reached ${eer("E11_sgd", "itw")} on ITW, far below the AdamW runs, but the rule cannot select it and a single seed cannot show that the effect is real.`),
+  P(`The same subset baseline also tested how we handle class imbalance. E15 replaces the class-weighted loss with a sampler that draws bona fide and spoofed files equally often. Its development EER (${eer("E15", "dev")}) is inside the tie band but its development loss is higher (${Number(R("E15").dev_loss).toFixed(4)} against ${Number(R("E10_lr1e-4").dev_loss).toFixed(4)}), so the class-weighted loss stays. On the test sets the sampler was also worse (${eer("E15", "eval")} and ${eer("E15", "itw")} against ${eer("E10_lr1e-4", "eval")} and ${eer("E10_lr1e-4", "itw")}), which is consistent with the choice but played no part in it.`),
   ...eerTable([["E10_lr1e-3", "learning rate 1e-3"], ["E10_lr3e-4", "learning rate 3e-4"], ["E10_lr1e-4", "learning rate 1e-4 (baseline)"],
-    ["E10_lr3e-5", "learning rate 3e-5"], ["E11_sgd", "SGD, momentum 0.9, lr 1e-3"], ["E12_bs16", "batch size 16"], ["E12_bs64", "batch size 64"]],
-    "Stage D: optimisation sweep (ResNet-18 + logspec, 50% training subset)"),
+    ["E10_lr3e-5", "learning rate 3e-5"], ["E11_sgd", "SGD, momentum 0.9, lr 1e-3"], ["E12_bs16", "batch size 16"], ["E12_bs64", "batch size 64"],
+    ["E15", "balanced sampler, unweighted loss"]],
+    "Stage D: optimisation sweep and imbalance handling (ResNet-18 + logspec, 50% training subset)"),
   ...figure(FIG, "eer_optimisation.png", 560, "Stage D: learning rate, optimiser and batch size."),
 );
 
@@ -353,7 +355,7 @@ add(H1("5. Deployment"),
   ...readText("reports/figures/api_curl_example.txt").split(/\r?\n/).map((c) => new Paragraph({
     children: [new TextRun({ text: c, font: "Consolas", size: 17 })], spacing: { after: 0, line: 240 }, indent: { left: 400 } })),
   new Paragraph({ spacing: { after: 120 }, children: [] }),
-  ...figure(FIG, "api_demo.png", 330, "The demo page after scoring a spoofed evaluation clip (local deployment)."),
+  ...figure(FIG, "api_demo.png", 420, "The demo page after scoring a spoofed evaluation clip (local deployment)."),
   P("**Running it.** The service is packaged as a CPU-only Docker image (Python 3.11 slim, pinned package versions, non-root user):"),
   ...["python scripts/export_model.py --run runs/<run_id>", "docker build -f api/Dockerfile -t spoofsentinel .",
     "docker run -p 8000:7860 spoofsentinel", "curl -F \"file=@clip.wav\" http://localhost:8000/predict"]
