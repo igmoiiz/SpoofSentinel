@@ -1,0 +1,200 @@
+exp_id: FINAL_s7
+seed: 7
+deterministic: false
+paths:
+  asv19_root: D:\WorkSpace\Deep Learning\Semester Project\dataset\LA
+  asv19_protocols: D:\WorkSpace\Deep Learning\Semester Project\dataset\LA\ASVspoof2019_LA_cm_protocols
+  asv19_protocol_files:
+    train: ASVspoof2019.LA.cm.train.trn.txt
+    dev: ASVspoof2019.LA.cm.dev.trl.txt
+    eval: ASVspoof2019.LA.cm.eval.trl.txt
+  asv19_audio_dirs:
+    train: ASVspoof2019_LA_train/flac
+    dev: ASVspoof2019_LA_dev/flac
+    eval: ASVspoof2019_LA_eval/flac
+  asv19_audio_ext: .flac
+  itw_root: D:\WorkSpace\Deep Learning\Semester Project\dataset\release_in_the_wild
+  itw_meta: D:\WorkSpace\Deep Learning\Semester Project\dataset\release_in_the_wild\meta.csv
+  itw_columns:
+    file: file
+    speaker: speaker
+    label: label
+  manifests: D:\WorkSpace\Deep Learning\Semester Project\data\processed\manifests
+  cache: D:\WorkSpace\Deep Learning\Semester Project\cache
+  runs: D:\WorkSpace\Deep Learning\Semester Project\runs
+  reports: D:\WorkSpace\Deep Learning\Semester Project\reports
+  api_model: D:\WorkSpace\Deep Learning\Semester Project\api\model
+data:
+  sample_rate: 16000
+  max_len: 64000
+  train_crop: random
+  eval_crop: start
+  pad_mode: repeat
+  train_subset_frac: 1.0
+  source: wave_cache
+  wave_cache: D:\WorkSpace\Deep Learning\Semester Project\cache\wave
+  num_workers: 6
+  pin_memory: true
+  info_workers: 8
+preprocess:
+  trim_silence:
+    train: false
+    test: false
+  top_db: 40
+  trim_frame: 400
+  trim_hop: 160
+  peak_normalize: false
+frontend:
+  name: logspec
+  n_fft: 512
+  win_length: 400
+  hop_length: 160
+  n_mels: 80
+  n_lfcc: 20
+  lfcc_filters: 20
+  log_eps: 1.0e-06
+  instance_cmvn: true
+  cmvn_eps: 1.0e-05
+augment:
+  enabled: false
+  gain:
+    p: 0.5
+    db: 6
+  noise:
+    p: 0.5
+    snr_min: 10
+    snr_max: 40
+    kinds:
+    - white
+    - pink
+  rawboost:
+    p: 0.0
+    fir_bands:
+    - 1
+    - 5
+    fir_taps:
+    - 11
+    - 101
+    impulse_ratio: 0.001
+    impulse_gain_db:
+    - -20
+    - -5
+    colored_snr:
+    - 10
+    - 40
+  codec:
+    p: 0.0
+  specaugment:
+    p: 0.0
+    freq_masks: 2
+    freq_width: 20
+    time_masks: 2
+    time_width: 40
+model:
+  name: resnet18
+  batchnorm: true
+  dropout: 0.3
+  channels:
+  - 16
+  - 32
+  - 64
+  - 128
+  kernel_size: 3
+  n_classes: 2
+  keep_maxpool: true
+  sinc_filters: 20
+  sinc_kernel: 1024
+  sinc_learnable: true
+  block_channels:
+  - 20
+  - 20
+  - 128
+  - 128
+  - 128
+  - 128
+  gru_hidden: 1024
+loss:
+  name: ce
+  class_weights: auto
+sampler: none
+optim:
+  name: adam
+  lr: 0.0001
+  weight_decay: 0.0001
+  momentum: 0.9
+  betas:
+  - 0.9
+  - 0.999
+sched:
+  name: cosine
+  warmup_epochs: 1
+train:
+  batch_size: 32
+  max_epochs: 30
+  early_stop_patience: 6
+  grad_clip: 5.0
+  amp: false
+  eval_every: 1
+eval:
+  splits:
+  - dev
+  - eval
+  - itw
+  batch_size: 64
+  threshold_source: dev_eer
+eda:
+  silence_sample_per_split: 2000
+  spec_sample_per_class: 300
+  figure_dpi: 150
+  example_attacks_per_split: 6
+ssl:
+  model_id: microsoft/wavlm-base
+  pooling: mean_std
+  head_hidden: 256
+  layers: 13
+  pooled_dim: 1536
+  audio_source: wave_cache
+api:
+  window_hop: 32000
+  max_upload_mb: 20
+  max_seconds: 60
+  batch_size: 16
+plots:
+  dpi: 150
+  groups:
+    frontends:
+    - E01
+    - E02
+    - E03
+    architectures:
+    - E01
+    - E05
+    - E13
+    - E14
+    regularisation:
+    - E01
+    - E06
+    - E07a
+    - E07b
+    - E08a
+    - E08b
+    shortcut:
+    - E01
+    - E09b
+    - E09a
+    optimisation:
+    - E10_lr1e-3
+    - E10_lr3e-4
+    - E10_lr1e-4
+    - E10_lr3e-5
+    - E11_sgd
+    - E12_bs16
+    - E12_bs64
+  curves:
+  - E07a
+  - E07b
+_meta:
+  config_file: D:\WorkSpace\Deep Learning\Semester Project\configs\experiments\FINAL_s7.yaml
+  base_file: D:\WorkSpace\Deep Learning\Semester Project\configs\base.yaml
+  overrides: []
+  project_root: D:\WorkSpace\Deep Learning\Semester Project

@@ -28,6 +28,9 @@ docker run -p 8000:7860 spoofsentinel
 ```
 Endpoints: `GET /health`, `GET /model-info`, `POST /predict` (multipart `file`, optional `?threshold=`), `GET /` (demo page). Interactive docs at `/docs`. No authentication: this is a course demo.
 
+### Deploy on Render (free)
+`render.yaml` describes a free Docker web service. On render.com: **New → Blueprint**, pick this GitHub repo, **Apply**. Render builds `api/Dockerfile` from a fresh clone, so the build downloads the checkpoint from the [Hugging Face mirror](https://huggingface.co/igmoiiz/SpoofSentinel) at a pinned revision and verifies its SHA-256; the small model files (`api/model/*.json`, `config.resolved.yaml`) are in git. The free instance (512 MB RAM, 0.1 CPU) sleeps after 15 min idle, so the first request after a pause takes about a minute. To serve another run: export it, upload its `best.pt` to the Hugging Face repo, and update `MODEL_URL` and `MODEL_SHA256` in `api/Dockerfile`.
+
 ## Data
 Download both zips into `dataset/` at the repo root and unzip them there (see `docs/DATA.md`). ASVspoof 2019 LA: https://datashare.ed.ac.uk/handle/10283/3336 · In-the-Wild: https://huggingface.co/datasets/mueller91/In-The-Wild
 

@@ -1,0 +1,15 @@
+{
+  "run": "FINAL_s7_resnet18_logspec_20261206-0513",
+  "exp_id": "FINAL_s7",
+  "model": "resnet18",
+  "frontend": "logspec",
+  "n_params": 11171266,
+  "git_hash": "45d5a03e0a7c8a58de3898110f0a1945ff08c8d7-dirty",
+  "threshold": 0.6359384059906006,
+  "eer": {
+    "dev": 0.0,
+    "eval": 0.14797595566826335,
+    "itw": 0.45194484597794266
+  },
+  "exported_at": "2026-12-06T06:32:09"
+}
