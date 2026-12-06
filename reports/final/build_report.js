@@ -62,6 +62,11 @@ const silence = readCsv(path.join(EDA, "silence_per_utt.csv"));
 const cropShare = (split, label) => (100 * median(silence.filter((r) => r.split === split && r.label === String(label))
   .map((r) => Number(r.lead_share_of_eval_crop)))).toFixed(1);
 const readText = (f) => fs.readFileSync(path.join(ROOT, f), "utf8").trim();
+// latency of the live (Render) request saved in reports/figures/api_render_example.txt
+const renderLatency = (() => {
+  const t = readText("reports/figures/api_render_example.txt");
+  return (JSON.parse(t.slice(t.indexOf("{"))).latency_ms / 1000).toFixed(1);
+})();
 const testCount = (() => {
   const files = fs.readdirSync(path.join(ROOT, "tests")).filter((f) => f.startsWith("test_"));
   return files.reduce((n, f) => n + (fs.readFileSync(path.join(ROOT, "tests", f), "utf8").match(/^def test_/gm) || []).length, 0);
@@ -362,6 +367,7 @@ add(H1("5. Deployment"),
     .map((c) => new Paragraph({ children: [new TextRun({ text: c, font: "Consolas", size: 19 })], spacing: { after: 40 }, indent: { left: 400 } })),
   P("The demo page is then available at http://localhost:8000 and interactive API documentation at /docs. The service has no authentication. That is acceptable for a course demonstration but would need to change before any public deployment."),
   P("The trained checkpoint is also published on the Hugging Face Hub (huggingface.co/igmoiiz/SpoofSentinel) together with the code. The repository includes a Render Blueprint (`render.yaml`) that deploys the same image as a free web service: a build from a fresh clone downloads the checkpoint from the Hub at a pinned revision and verifies its SHA-256 checksum before the image is assembled."),
+  P(`**Live deployment.** The service runs on Render's free tier at https://spoofsentinel.onrender.com, built from the Blueprint. Sent the same evaluation clip as above, it returned identical scores; on the free instance (0.1 CPU) the request took ${renderLatency} s, against under a second locally, and the instance sleeps after 15 minutes without traffic, so the first request after a pause takes about a minute.`),
 );
 
 // 6. Discussion
@@ -382,7 +388,7 @@ add(H1("6. Discussion"),
   bullet("The pretrained comparison (E20) uses features computed once from a fixed 4 s crop, so it had no data augmentation, and only one pretrained encoder was tried."),
   bullet("The deployed model follows the selection rule, so it is not the most robust model we trained (E18 and E20 have much lower evaluation EER, and E09a the lowest ITW EER)."),
   bullet("A saturated development set, which leaves the selection rule with little signal."),
-  bullet("The API has no authentication and has only been deployed locally."),
+  bullet("The API has no authentication, and the free hosting tier is slow (several seconds per clip) and sleeps when idle."),
 );
 
 // 7. Conclusion
