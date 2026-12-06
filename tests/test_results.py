@@ -87,3 +87,10 @@ def test_plots_write_every_figure(runs, tmp_path):
     assert {"bars.png", "gap_scatter.png", "per_attack_heatmap.png", "loss_curves.png",
             "det_E01_simple_cnn_logspec.png", "score_hist_E01_simple_cnn_logspec.png",
             "confusion_E01_simple_cnn_logspec.png"} <= names
+
+
+def test_pick_failures_ranks_the_most_confident_mistakes():
+    df = pd.DataFrame({"utt_id": list("abcdefg"), "label": [0, 0, 0, 1, 1, 1, 1],
+                       "score": [0.9, 0.99, 0.1, 0.2, 0.01, 0.95, 0.3]})
+    picks = plots.pick_failures(df, threshold=0.5, n=2)
+    assert picks.utt_id.tolist() == ["b", "a", "e", "d"]  # bona fide by score desc, then spoof asc

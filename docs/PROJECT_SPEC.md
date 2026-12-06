@@ -47,19 +47,19 @@ Countermeasures trained on ASVspoof 2019 LA achieve low error on attacks seen in
 | Report & code quality | 5% | README, tests, configs, reproducibility |
 
 ### Phase 2 checklist from the brief (every item must have an artifact)
-- [ ] Loss function + optimizer defined (weighted CE; Adam/AdamW/SGD)
-- [ ] Training + validation loops
-- [ ] Checkpoints + configs saved
-- [ ] Learning rate / optimizer / batch size / epochs experiments
-- [ ] Alternative architectures
-- [ ] Dropout + weight decay
-- [ ] BatchNorm on/off
-- [ ] Data augmentation on/off
-- [ ] Hyperparameter tuning
-- [ ] Train/val loss curves
-- [ ] Accuracy, precision, recall, F1 (+ EER, min t-DCF)
-- [ ] Confusion matrix
-- [ ] Comparison table of configurations
-- [ ] Over/underfitting analysis
-- [ ] Strengths and limitations discussion
-- [ ] Deployed REST API + testing evidence + deployment instructions
+- [x] Loss function + optimizer defined (weighted CE; Adam/AdamW/SGD): `configs/base.yaml` (`loss`, `optim`); `train.py` `build_optimizer`; report §3.3
+- [x] Training + validation loops: `src/spoofsentinel/train.py` (`train_epoch`, `score`); `tests/test_train.py`
+- [x] Checkpoints + configs saved: `runs/<run_id>/` (`best.pt`, `last.pt`, `config.resolved.yaml`, `git_hash.txt`, `pip_freeze.txt`); D-31, D-33
+- [x] Learning rate / optimizer / batch size / epochs experiments: E10_lr*, E11_sgd, E12_bs16/64 (Stage D, D-34); early stopping on epochs; report §4.4
+- [x] Alternative architectures: E01, E05, E13, E14 (Stage B, D-29); report §4.2
+- [x] Dropout + weight decay: E07a/b, E08a/b (Stage C, D-30); report §4.3
+- [x] BatchNorm on/off: E06 vs E01 (D-30); report §4.3
+- [x] Data augmentation on/off: E13 vs E17-E19 (Stage E, D-35); report §4.5
+- [x] Hyperparameter tuning: Stage D sweeps (D-34) and E15 sampler vs class weights; E16 Optuna not run (optional, D-13)
+- [x] Train/val loss curves: `reports/figures/loss_curves.png` (E07a/E07b); every `runs/<run_id>/log.csv`
+- [x] Accuracy, precision, recall, F1 (+ EER, min t-DCF): `runs/<run_id>/metrics.json`; `reports/results/summary.csv`; min t-DCF not computed (optional)
+- [x] Confusion matrix: `reports/figures/confusion_*.png`; report §4.7
+- [x] Comparison table of configurations: `reports/results/summary.md`; report Appendix A
+- [x] Over/underfitting analysis: `reports/figures/loss_curves.png`; report §4.3
+- [x] Strengths and limitations discussion: report §6.2-6.3
+- [x] Deployed REST API + testing evidence + deployment instructions: `api/`, `tests/test_api.py`, `api/Dockerfile`, `render.yaml`; `reports/figures/api_demo.png`, `api_curl_example.txt`, `pytest_summary.txt`; README; report §5
