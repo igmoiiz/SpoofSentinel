@@ -1,0 +1,11 @@
+utt_id,label,attack,score,speaker
+100,0,bonafide,1.0,Alexandria Ocasio-Cortez
+1000,0,bonafide,1.0,Barack Obama
+10001,0,bonafide,1.0,Bernie Sanders
+10004,0,bonafide,1.0,Alan Watts
+1001,0,bonafide,1.0,Donald Trump
+30142,1,itw_spoof,1.7683942e-05,Ayn Rand
+10400,1,itw_spoof,2.8589828e-05,Donald Trump
+17097,1,itw_spoof,3.205928e-05,JFK
+26329,1,itw_spoof,7.368734e-05,Ayn Rand
+1417,1,itw_spoof,0.00012471757,Martin Luther King

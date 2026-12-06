@@ -144,5 +144,6 @@ plots:                             # spoofsentinel.plots → reports/figures (re
     shortcut: [E01, E09b, E09a]
     augmentation: [E13, E17, E18, E19]
     final: [E13, FINAL_s1, FINAL_s7, E20]
-    optimisation: [E10_lr1e-3, E10_lr3e-4, E10_lr1e-4, E10_lr3e-5, E11_sgd, E12_bs16, E12_bs64]
+    optimisation: [E10_lr1e-3, E10_lr3e-4, E10_lr1e-4, E10_lr3e-5, E11_sgd, E12_bs16, E12_bs64, E15]
+  failures_per_class: 5            # plots --failures: most confident wrong ITW predictions per class
   curves: [E07a, E07b]             # train vs dev loss curves (over/underfitting)
