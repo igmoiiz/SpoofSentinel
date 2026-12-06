@@ -45,6 +45,18 @@ const attackMeans = Object.keys(perAttack[0]).filter((k) => /^A\d+$/.test(k))
   .sort((x, y) => y[1] - x[1]);
 const hardest = attackMeans;
 const easiest = attackMeans.slice(-4).reverse();
+// Final model: the selected configuration (E13) retrained with seeds 42 (E13 itself), 1 and 7
+const SEEDS = [["E13", 42], ["FINAL_s1", 1], ["FINAL_s7", 7]];
+const SERVED = "FINAL_s7"; // chosen by dev EER (D-37)
+const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+const std = (xs) => Math.sqrt(xs.reduce((a, x) => a + (x - mean(xs)) ** 2, 0) / (xs.length - 1));
+const seedStat = (split) => {
+  const xs = SEEDS.map(([id]) => 100 * Number(R(id)[`${split}_eer`]));
+  return { mean: mean(xs), std: std(xs), min: Math.min(...xs), max: Math.max(...xs) };
+};
+const ms = (split, d = 2) => `${seedStat(split).mean.toFixed(d)} ± ${seedStat(split).std.toFixed(d)}%`;
+const scratch = summary.filter((r) => r.model !== "ssl_head");
+const nTrained = summary.filter((r) => r.eval_only === "False").length;
 const testCount = (() => {
   const files = fs.readdirSync(path.join(ROOT, "tests")).filter((f) => f.startsWith("test_"));
   return files.reduce((n, f) => n + (fs.readFileSync(path.join(ROOT, "tests", f), "utf8").match(/^def test_/gm) || []).length, 0);
@@ -170,7 +182,7 @@ const E09b = R("E09b"), E01 = R("E01");
 add(
   new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 },
     children: [new TextRun({ text: "Abstract", bold: true, size: 26, font: FONT })] }),
-  P(`Spoofing countermeasures trained on ASVspoof 2019 Logical Access reach very low error on the synthesis attacks they were trained on, yet degrade sharply on unseen attacks and on real recordings from the internet. This report presents SpoofSentinel, a bona fide versus spoof classifier trained from scratch on ASVspoof 2019 LA and tested on the unseen-attack evaluation partition and on the In-the-Wild dataset. We ran ${summary.filter((r) => r.eval_only === "False").length} training runs in five stages, each changing one factor (input representation, architecture, regularisation, optimisation and augmentation), and selected every model on the development set alone. Development-set equal error rates (EER) fell as low as ${eer("E13", "dev")}, but no configuration closed the generalisation gap: evaluation EERs ranged from ${pct(Math.min(...summary.map((r) => Number(r.eval_eer))))} to ${pct(Math.max(...summary.map((r) => Number(r.eval_eer))))} and In-the-Wild EERs from ${pct(Math.min(...summary.map((r) => Number(r.itw_eer))))} to ${pct(Math.max(...summary.map((r) => Number(r.itw_eer))))}. Larger models fitted the development set better and generalised worse. A control experiment confirmed that our baseline relied on the duration of leading and trailing silence: removing silence at test time raised its evaluation EER from ${eer("E01", "eval")} to ${eer("E09b", "eval")}, while retraining without silence lowered its In-the-Wild EER from ${eer("E01", "itw")} to ${eer("E09a", "itw")}. The selected model is served through a FastAPI REST service packaged as a Docker image.`),
+  P(`Spoofing countermeasures trained on ASVspoof 2019 Logical Access reach very low error on the synthesis attacks they were trained on, yet degrade sharply on unseen attacks and on real recordings from the internet. This report presents SpoofSentinel, a bona fide versus spoof classifier trained from scratch on ASVspoof 2019 LA and tested on the unseen-attack evaluation partition and on the In-the-Wild dataset. We ran ${nTrained} training runs in five stages, each changing one factor (input representation, architecture, regularisation, optimisation and augmentation), and selected every model on the development set alone. Development-set equal error rates (EER) fell to ${eer(SERVED, "dev")}, but no from-scratch configuration closed the generalisation gap: evaluation EERs ranged from ${pct(Math.min(...scratch.map((r) => Number(r.eval_eer))))} to ${pct(Math.max(...scratch.map((r) => Number(r.eval_eer))))} and In-the-Wild EERs from ${pct(Math.min(...scratch.map((r) => Number(r.itw_eer))))} to ${pct(Math.max(...scratch.map((r) => Number(r.itw_eer))))}. The selected model, a ResNet-18 on log spectrograms, averaged ${ms("eval")} evaluation EER and ${ms("itw")} In-the-Wild EER over three seeds. Larger models fitted the development set better and generalised worse. A control experiment confirmed that our baseline relied on the duration of leading and trailing silence: removing silence at test time raised its evaluation EER from ${eer("E01", "eval")} to ${eer("E09b", "eval")}, while retraining without silence lowered its In-the-Wild EER from ${eer("E01", "itw")} to ${eer("E09a", "itw")}. Two changes lowered the evaluation EER sharply but could not be selected, because they looked slightly worse on the development set: RawBoost-style augmentation of the selected model (${eer("E18", "eval")}) and a frozen pretrained WavLM encoder with a small trained head, our single pretrained comparison (${eer("E20", "eval")}). On In-the-Wild audio the WavLM model (${eer("E20", "itw")}) did no better than our smallest from-scratch model. The selected model is served through a FastAPI REST service packaged as a Docker image.`),
   P("**Keywords:** audio deepfake detection, anti-spoofing, generalisation, shortcut learning, ASVspoof 2019, In-the-Wild, equal error rate."),
   new Paragraph({ children: [new PageBreak()] }),
   new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 },
@@ -183,7 +195,7 @@ add(
 add(H1("1. Introduction"),
   P("Text-to-speech (TTS) and voice-conversion (VC) systems now produce speech that most listeners accept as genuine. Automatic spoofing countermeasures try to separate bona fide speech from such synthetic speech, and the ASVspoof challenges have made the 2019 Logical Access (LA) corpus [1] the standard benchmark for this task. Countermeasures trained on it routinely report development-set error rates well below one percent. The difficulty is that this performance does not carry over: on synthesis methods absent from training, and on audio collected from the internet, the same models often fail [3], [4]."),
   P("Our Phase 1 proposal framed the project around this gap. Rather than searching for one strong model, we asked which input representation, architecture, regularisation, optimisation and augmentation choices reduce the difference between the error on seen attacks and the error on unseen or real-world audio. Phase 1 also produced the exploratory analysis that shaped Phase 2: in ASVspoof 2019 the amount of silence at the start of a file predicts its label, and In-the-Wild reverses that pattern [5]."),
-  P("This report covers Phase 2: the models (Section 3), the experiments and their results (Section 4), the deployed service (Section 5), a discussion of strengths and limitations (Section 6) and the division of work (Section 8). All experiments were trained from scratch on a single NVIDIA GTX 1070 (8 GB). Each figure and table is generated from the files our code writes, and the repository contains the scripts that reproduce them."),
+  P("This report covers Phase 2: the models (Section 3), the experiments and their results (Section 4), the deployed service (Section 5), a discussion of strengths and limitations (Section 6) and the division of work (Section 8). All models except one pretrained comparison were trained from scratch on a single NVIDIA GTX 1070 (8 GB). Each figure and table is generated from the files our code writes, and the repository contains the scripts that reproduce them."),
 );
 
 // 2. Data
@@ -203,7 +215,6 @@ add(H1("2. Data and Preprocessing"),
 );
 
 // 3. Method
-const m13 = metrics("E13");
 add(H1("3. Models and Training"),
   H2("3.1 Input representations"),
   P("All spectral front-ends run on the GPU inside the model, so a saved checkpoint carries its own feature extraction. They use a 25 ms window and a 10 ms hop (512-point FFT) and apply per-utterance mean and variance normalisation:"),
@@ -268,27 +279,48 @@ add(H2("4.4 Stage D: optimisation and hyperparameter tuning"),
   ...figure(FIG, "eer_optimisation.png", 560, "Stage D: learning rate, optimiser and batch size."),
 );
 
+const aug = ["E13", "E17", "E18", "E19"];
 add(H2("4.5 Stage E: data augmentation"),
-  ...(has("E17") ? [P("Stage E results go here.")] : [TODO("Stage E (E17 noise + gain, E18 + RawBoost-lite, E19 + SpecAugment) is training; its table, figure and discussion will be filled in from reports/results/ once the runs finish.")]),
+  P(`Stage E kept the Stage D baseline, ResNet-18 on log spectrograms trained on the full training set, and added augmentation cumulatively (Fig. ${fig + 1}). E17 adds white or pink noise at a random signal-to-noise ratio between 10 and 40 dB and a random gain of up to ±6 dB, each with probability 0.5. E18 adds a lightweight version of RawBoost [10] with probability 0.5: random band-stop filtering, sparse impulsive noise and filtered (coloured) additive noise. E19 adds SpecAugment [11], masking two frequency bands and two time spans of the spectrogram, again with probability 0.5. The reference is E13, the same model without augmentation.`),
   ...figure(EDA, "augmentation.png", 520, "The waveform augmentations used in Stage E applied to one training utterance (EDA, Phase 1)."),
+  ...eerTable([["E13", "ResNet-18, no augmentation"], ["E17", "+ noise and gain"], ["E18", "+ RawBoost-lite"], ["E19", "+ SpecAugment"]],
+    "Stage E: cumulative augmentation (ResNet-18 + logspec, full training set)"),
+  P(`On the development set the four runs are again inside the 0.2-point band (${aug.map((id) => `${id} ${eer(id, "dev", 3)}`).join(", ")}), so development loss decided. E13, the run without augmentation, has the lowest loss (${aug.map((id) => Number(R(id).dev_loss).toFixed(4)).join(", ")} in the same order) and remains the selected configuration. The development set actively penalises augmentation: the more distorted the training inputs, the higher the development error, with E19 the worst.`),
+  P(`The test sets tell the opposite story (Fig. ${fig + 1}). Adding RawBoost-lite (E18) cut the evaluation EER from ${eer("E13", "eval")} to ${eer("E18", "eval")} and the ITW EER from ${eer("E13", "itw")} to ${eer("E18", "itw")}. SpecAugment (E19) kept the ITW improvement (${eer("E19", "itw")}) but lost most of the evaluation gain (${eer("E19", "eval")}). Section 4.7 shows that the ITW EER of one configuration varies by about ${(seedStat("itw").max - seedStat("itw").min).toFixed(0)} points across seeds, so the ITW improvements are within seed noise. The evaluation improvement of E18 is not: it lies ${((seedStat("eval").mean - 100 * Number(R("E18").eval_eer)) / seedStat("eval").std).toFixed(1)} standard deviations below the mean of the three final seeds. E18 has the lowest evaluation EER of all our from-scratch models, and the protocol could not choose it, because the development set gave no sign of its advantage.`),
+  ...figure(FIG, "eer_augmentation.png", 470, "Stage E: EER of the baseline and the three cumulative augmentation settings."),
 );
 
+const e20Attacks = Object.entries(perAttack.filter((r) => r.exp_id === "E20").pop())
+  .filter(([k]) => /^A\d+$/.test(k)).map(([, v]) => 100 * Number(v));
 add(H2("4.6 Pretrained comparison"),
-  TODO("E20, a frozen WavLM-base encoder with a small trained head [13], is the single pretrained comparison row. It will be run after Stage E."),
+  P(`E20 is the only model that uses pretrained weights. WavLM-base [13], a 94 M-parameter transformer pre-trained without labels on LibriSpeech, is kept frozen. Each utterance, with the same 4 s crop as the other models, passes through it once, and we store the mean and standard deviation over time of each of its 13 hidden layers (13 x 1536 values per utterance). A small head learns a softmax weighting over the layers, followed by layer normalisation and a two-layer perceptron with 256 hidden units and dropout 0.3 (${fmtParams(params("E20"))} trainable parameters). Extracting the features for all four splits took about an hour on our GPU; training the head took ${R("E20").train_min} minutes.`),
+  ...eerTable([["E13", "ResNet-18, no augmentation (selected)"], ["E18", "ResNet-18 + RawBoost-lite"], ["E20", "frozen WavLM-base + trained head"]],
+    "Pretrained comparison"),
+  P(`On unseen attacks E20 is in a different class: its evaluation EER of ${eer("E20", "eval")} is the lowest of any run, against ${ms("eval")} for the selected model, and every unseen attack stays below ${Math.ceil(Math.max(...e20Attacks))}% EER, including the attacks that defeat the from-scratch models. Yet E20 has the highest development EER of the models in Table ${tab} (${eer("E20", "dev")}), so our selection rule would rank it last. A model that ranks last on the development set and first on the evaluation set is the strongest evidence in this project that the development set cannot measure generalisation. On ITW the picture is different. E20's ${eer("E20", "itw")} is less than half the selected model's ${ms("itw")}, but it only matches the SimpleCNN baseline E01 (${eer("E01", "itw")}) and is well above the silence-free E09a (${eer("E09a", "itw")}). Pretrained speech features largely solve the unseen-attack problem within ASVspoof; they do not by themselves solve the shift to real-world recordings. The comparison is not a fair contest of architectures: the encoder learned from far more speech than our training set contains, and because its features are computed once from a fixed crop, the head could use neither random cropping nor waveform augmentation.`),
+  ...figure(FIG, "det_E20_ssl_head_none.png", 330, "E20 detection error trade-off curves on the three splits."),
 );
 
+const mS = metrics(SERVED);
+const cm = (split) => mS.splits[split].confusion; // [[TN, FP], [FN, TP]], spoof = positive
+const rate = (a, b) => `${(100 * a / (a + b)).toFixed(1)}%`;
 add(H2("4.7 Final model"),
-  TODO("The final model is the best from-scratch configuration under the selection rule, retrained with seeds 42, 1 and 7 and reported as mean and standard deviation. The classification metrics, confusion matrices and DET curves below will be regenerated for it. They currently show E13, the best model before Stage E."),
+  P(`Under the selection rule the final configuration is E13's: ResNet-18 on log spectrograms, without augmentation. We retrained it with two further seeds (E13 itself used seed 42) to measure how much the results depend on initialisation and data order (Table ${tab + 1}).`),
+  table(["Seed", "Run", "Dev EER", "Eval EER", "ITW EER"],
+    [...SEEDS.map(([id, s]) => [s, id, eer(id, "dev"), eer(id, "eval"), eer(id, "itw")]),
+     ["**mean ± std**", "", ms("dev"), ms("eval"), ms("itw")]],
+    [1100, 1600, 1900, 1900, 1900], "Final configuration over three seeds"),
+  P(`All three seeds are almost perfect on the development set, yet their test errors spread widely: evaluation EER from ${seedStat("eval").min.toFixed(2)}% to ${seedStat("eval").max.toFixed(2)}% and ITW EER from ${seedStat("itw").min.toFixed(2)}% to ${seedStat("itw").max.toFixed(2)}%. Differences of this size between single runs earlier in the report should therefore be read with care. As the protocol specifies, the deployed model is the seed with the lowest development EER, seed 7 (${eer(SERVED, "dev")}). Fig. ${fig + 1} sets the three seeds beside E20, and Table ${tab + 1} gives the classification metrics of the deployed model at its frozen development threshold.`),
+  ...figure(FIG, "eer_final.png", 500, "The three seeds of the final configuration and the pretrained comparison (E20)."),
   table(["Split", "EER", "Accuracy", "Precision", "Recall", "F1", "Balanced acc."],
     ["dev", "eval", "itw"].map((s) => {
-      const x = m13.splits[s];
+      const x = mS.splits[s];
       return [s, pct(x.eer), pct(x.accuracy), pct(x.precision), pct(x.recall), pct(x.f1), pct(x.balanced_accuracy)];
     }), [1000, 1100, 1300, 1300, 1100, 1100, 1500],
-    "E13 at the frozen development threshold (spoof is the positive class)"),
-  ...figure(FIG, "confusion_E13_resnet18_logspec.png", 470, "E13 confusion matrices on eval and ITW at the frozen development threshold."),
-  ...figure(FIG, "det_E13_resnet18_logspec.png", 330, "E13 detection error trade-off curves on the three splits."),
-  ...figure(FIG, "score_hist_E13_resnet18_logspec.png", 600, "E13 score distributions per class; the dashed line is the development threshold."),
-  P(`The confusion matrices show how the threshold fails to transfer. The development threshold of E13 lies at a P(spoof) of ${m13.dev_threshold.toFixed(3)}. On the evaluation partition, many spoofed files from unseen attacks score below it and pass as bona fide. On ITW, many bona fide recordings score above it and are flagged as spoof. The score histograms show the reason: on the development set the two classes sit at opposite ends of the scale, while on ITW they overlap almost completely.`),
+    "Deployed model (seed 7) at the frozen development threshold (spoof is the positive class)"),
+  ...figure(FIG, `confusion_${R(SERVED).run.split("_20")[0]}.png`, 470, "Deployed model: confusion matrices on eval and ITW at the frozen development threshold."),
+  ...figure(FIG, `det_${R(SERVED).run.split("_20")[0]}.png`, 330, "Deployed model: detection error trade-off curves on the three splits."),
+  ...figure(FIG, `score_hist_${R(SERVED).run.split("_20")[0]}.png`, 600, "Deployed model: score distributions per class; the dashed line is the development threshold."),
+  P(`The confusion matrices show how the threshold fails to transfer. The development threshold lies at a P(spoof) of ${mS.dev_threshold.toFixed(3)} and separates the development set perfectly. On the evaluation partition, ${rate(cm("eval")[1][0], cm("eval")[1][1])} of the spoofed files from unseen attacks score below it and pass as bona fide, while almost no bona fide file is flagged. On ITW the failure reverses: ${rate(cm("itw")[0][1], cm("itw")[0][0])} of the genuine recordings score above the threshold and are flagged as spoof. The score histograms show why. On the development set the two classes sit at opposite ends of the scale, whereas on ITW nearly all recordings, genuine or not, receive high spoof scores.`),
 );
 
 add(H2("4.8 Per-attack analysis"),
@@ -298,7 +330,7 @@ add(H2("4.8 Per-attack analysis"),
 
 // 5. Deployment
 add(H1("5. Deployment"),
-  P("The selected model is served by a FastAPI application. `scripts/export_model.py` copies a finished run (checkpoint, resolved configuration, development threshold and metrics) into `api/model/` and writes a model card. The service loads the model once at start-up and exposes four endpoints:"),
+  P("The selected model, seed 7 of the final configuration (Section 4.7), is served by a FastAPI application. `scripts/export_model.py` copies a finished run (checkpoint, resolved configuration, development threshold and metrics) into `api/model/` and writes a model card. The service loads the model once at start-up and exposes four endpoints:"),
   table(["Method", "Path", "Purpose"],
     [["GET", "/health", "liveness check"],
      ["GET", "/model-info", "experiment id, model, front-end, EERs and threshold of the served run"],
@@ -306,7 +338,7 @@ add(H1("5. Deployment"),
      ["GET", "/", "browser demo page: upload a file and see the verdict and per-window scores"]],
     [1000, 1600, 6400], "REST endpoints"),
   P("Inference repeats the evaluation preprocessing exactly: decoding, mono conversion, resampling to 16 kHz and rounding to 16-bit precision. The last step matters because the model only ever saw 16-bit audio. On one ITW clip stored as 32-bit float, skipping it changed the score from 0.98 to 0.87. Clips longer than 4 s are split into 4 s windows with a 2 s hop, and the clip score is the mean window score. Uploads are decoded in memory and never written to disk. Files over 20 MB are rejected with HTTP 413, undecodable files with 415, and audio longer than 60 s with 422."),
-  P(`**Testing.** The repository has ${testCount} automated test functions (pytest), covering configuration, audio processing, the waveform cache, manifests, the dataset, front-ends, models, metrics, training and resumption, evaluation, the results scripts and the API. The API tests use FastAPI's test client on a small randomly initialised model and check every endpoint, multi-window audio, resampling, the threshold override and each error code. We also checked the running service against the offline evaluation: for ASVspoof clips the API returns exactly the scores in the run's score files.`),
+  P(`**Testing.** The repository has ${testCount} automated test functions (pytest), covering configuration, audio processing, the waveform cache, manifests, the dataset, front-ends, models, metrics, training and resumption, evaluation, the results scripts and the API. The API tests use FastAPI's test client on a small randomly initialised model and check every endpoint, multi-window audio, resampling, the threshold override and each error code. We also checked the running service against the offline evaluation: for evaluation and ITW clips no longer than one window, the API returns exactly the scores in the run's score files.`),
   P("**Running it.** The service is packaged as a CPU-only Docker image (Python 3.11 slim, pinned package versions, non-root user):"),
   ...["python scripts/export_model.py --run runs/<run_id>", "docker build -f api/Dockerfile -t spoofsentinel .",
     "docker run -p 8000:7860 spoofsentinel", "curl -F \"file=@clip.wav\" http://localhost:8000/predict"]
@@ -317,7 +349,8 @@ add(H1("5. Deployment"),
 // 6. Discussion
 add(H1("6. Discussion"),
   H2("6.1 What the experiments show"),
-  P("The clearest result is negative but useful: on ASVspoof 2019, the development set says almost nothing about generalisation. Twenty runs differ by fractions of a percentage point on the development set and by tens of points on ITW, and the development-best models are often the worst on real recordings. Selection on development data, which the protocol requires, therefore favours the models that fit the dataset's own cues most closely. The silence experiments identify one such cue precisely. Removing it costs a little on the benchmark and helps considerably on real recordings."),
+  P(`The clearest result is negative but useful: on ASVspoof 2019, the development set says almost nothing about generalisation. Our ${nTrained} training runs differ by fractions of a percentage point on the development set and by tens of points on ITW, and the development-best models are often the worst on real recordings. Selection on development data, which the protocol requires, therefore favours the models that fit the dataset's own cues most closely. The silence experiments identify one such cue precisely. Removing it costs a little on the benchmark and helps considerably on real recordings.`),
+  P(`The later stages sharpen this picture. The two changes that lowered the evaluation EER most, RawBoost-lite augmentation (E18) and frozen WavLM features (E20), were both rejected by the selection rule because their development error was slightly higher. On ITW the best result still comes from removing the silence shortcut (E09a), not from either of them. The three seeds of the final configuration show that the randomness of training alone moves the ITW EER by about ${(seedStat("itw").max - seedStat("itw").min).toFixed(0)} points. Together these results suggest that the next gain in robustness will come less from model design than from a selection signal that contains data from outside the training distribution, and from representations learned on much more speech than ASVspoof provides.`),
   H2("6.2 Strengths"),
   bullet("A strict protocol: test data never informed any choice, and the selection rule was fixed before the first run."),
   bullet("Controlled experiments that change one factor at a time, with every number traceable to a file in the repository."),
@@ -327,15 +360,18 @@ add(H1("6. Discussion"),
   bullet("English-only data from 2019-era synthesis systems; current commercial voice cloning is likely harder."),
   bullet("A fixed 4 s crop at test time; longer recordings are only partly covered by the model during evaluation."),
   bullet("No codec or telephone-channel effects in training; codec augmentation was dropped for compute reasons."),
-  bullet("Single seeds for every sweep, so differences of a few points between runs may be noise. Stage D used a 50% subset of the training data."),
+  bullet(`Single seeds for every sweep. The three-seed final model shows that ITW EER varies by about ${(seedStat("itw").max - seedStat("itw").min).toFixed(0)} points between seeds, so smaller differences between single runs may be noise. Stage D used a 50% subset of the training data.`),
+  bullet("The pretrained comparison (E20) uses features computed once from a fixed 4 s crop, so it had no data augmentation, and only one pretrained encoder was tried."),
+  bullet("The deployed model follows the selection rule, so it is not the most robust model we trained (E18 and E20 have much lower evaluation EER, and E09a the lowest ITW EER)."),
   bullet("A saturated development set, which leaves the selection rule with little signal."),
   bullet("The API has no authentication and has only been deployed locally."),
 );
 
 // 7. Conclusion
 add(H1("7. Conclusion and Future Work"),
-  P("SpoofSentinel reproduces, on small from-scratch models and a single consumer GPU, the central problem of audio deepfake detection: excellent benchmark scores that do not survive new attacks or real recordings. Model capacity and optimiser tuning did not close the gap. Removing a known dataset shortcut did help: training without silence gave the lowest In-the-Wild error of all our runs. Future work should combine silence-free training with augmentation, add codec and channel simulation, train on more diverse bona fide speech, and choose models with a validation set that contains data from outside the training distribution, so that selection rewards generalisation rather than fit."),
-  TODO("Update the conclusion with the Stage E, E20 and final-model results."),
+  P(`SpoofSentinel reproduces, on small from-scratch models and a single consumer GPU, the central problem of audio deepfake detection: excellent benchmark scores that do not survive new attacks or real recordings. The selected model reaches ${ms("dev")} development EER but ${ms("eval")} on unseen attacks and ${ms("itw")} on In-the-Wild audio. Model capacity and optimiser tuning did not close the gap.`),
+  P(`Three changes did reduce it. Training without leading and trailing silence removed a known dataset shortcut and gave the lowest In-the-Wild error of all our runs (${eer("E09a", "itw")}). RawBoost-style augmentation nearly halved the evaluation EER of the ResNet-18 (${eer("E18", "eval")}). Frozen self-supervised WavLM features gave by far the lowest evaluation EER (${eer("E20", "eval")}), although on In-the-Wild audio (${eer("E20", "itw")}) they only matched our small SimpleCNN baseline. None of the three could be chosen by a selection rule that sees only ASVspoof development data, and that is the main lesson of this project for the research question: the representation and augmentation choices that reduce the generalisation gap exist, but in-distribution validation cannot identify them.`),
+  P("Future work should therefore start with the selection signal: a validation set with held-out attacks or real-world recordings, kept separate from the final test sets. With that in place, the natural next model combines silence-free training, RawBoost-style and codec augmentation, and a self-supervised front-end fine-tuned rather than frozen, trained over several seeds."),
 );
 
 // 8. Contributions
