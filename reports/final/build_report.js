@@ -367,7 +367,7 @@ add(H1("5. Deployment"),
     .map((c) => new Paragraph({ children: [new TextRun({ text: c, font: "Consolas", size: 19 })], spacing: { after: 40 }, indent: { left: 400 } })),
   P("The demo page is then available at http://localhost:8000 and interactive API documentation at /docs. The service has no authentication. That is acceptable for a course demonstration but would need to change before any public deployment."),
   P("The trained checkpoint is also published on the Hugging Face Hub (huggingface.co/igmoiiz/SpoofSentinel) together with the code. The repository includes a Render Blueprint (`render.yaml`) that deploys the same image as a free web service: a build from a fresh clone downloads the checkpoint from the Hub at a pinned revision and verifies its SHA-256 checksum before the image is assembled."),
-  P(`**Live deployment.** The service runs on Render's free tier at https://spoofsentinel.onrender.com, built from the Blueprint. Sent the same evaluation clip as above, it returned identical scores; on the free instance (0.1 CPU) the request took ${renderLatency} s, against well under a second locally, and the instance sleeps after 15 minutes without traffic, so the first request after a pause takes about a minute.`),
+  P(`**Live deployment.** The service runs on Render's free tier at https://spoofsentinel.onrender.com, built from the Blueprint. Sent the same evaluation clip as above, it returned identical scores; on the free instance (0.1 CPU) the request took ${renderLatency} s, against under a second locally, and the instance sleeps after 15 minutes without traffic, so the first request after a pause takes about a minute.`),
 );
 
 // 6. Discussion
