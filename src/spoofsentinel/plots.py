@@ -3,6 +3,7 @@
     python scripts/make_results_table.py          # first: builds reports/results/*.csv
     python -m spoofsentinel.plots                 # summary figures for all runs
     python -m spoofsentinel.plots --run runs/<id> # + DET, score histograms, confusion matrices for one run
+    python -m spoofsentinel.plots --run runs/<id> --failures   # + most confident wrong ITW predictions
 
 Summary figures read only reports/results/summary.csv and per_attack.csv, plus each run's log.csv
 for loss curves; per-run figures read the run's scores_<split>.csv. Which experiments go into which
@@ -22,8 +23,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+import torch  # noqa: E402
 
-from spoofsentinel.config import load_config, read_resolved  # noqa: E402
+from spoofsentinel.config import Cfg, load_config, read_resolved  # noqa: E402
+from spoofsentinel.data.audio import crop_or_pad, load_audio  # noqa: E402
+from spoofsentinel.data.manifests import load_manifest  # noqa: E402
+from spoofsentinel.features.frontends import Frontend  # noqa: E402
 from spoofsentinel.metrics import confusion, det_curve  # noqa: E402
 
 log = logging.getLogger("plots")
@@ -174,6 +179,44 @@ def run_figures(run: Path, out: Path, dpi: int):
     _save(fig, out, f"confusion_{tag}.png", dpi)
 
 
+def pick_failures(scores: pd.DataFrame, threshold: float, n: int) -> pd.DataFrame:
+    """The n most confident wrong predictions per class: bona fide scored highest, spoof lowest."""
+    wrong = scores[(scores.score >= threshold) != (scores.label == 1)]
+    bona = wrong[wrong.label == 0].sort_values(["score", "utt_id"], ascending=[False, True]).head(n)
+    spoof = wrong[wrong.label == 1].sort_values(["score", "utt_id"]).head(n)
+    return pd.concat([bona, spoof]).reset_index(drop=True)
+
+
+def failure_examples(run: Path, cfg, out: Path, n: int, dpi: int, split: str = "itw"):
+    """Log spectrograms (the 4 s the model saw, no CMVN) of the most confident wrong predictions."""
+    rc = read_resolved(run / "config.resolved.yaml")
+    thr = json.loads((run / "metrics.json").read_text())["dev_threshold"]
+    man = load_manifest(cfg.paths.manifests, split, cfg._meta.project_root)
+    scores = pd.read_csv(run / f"scores_{split}.csv", dtype={"utt_id": str})
+    picks = pick_failures(scores, thr, n).merge(man[["utt_id", "path", "speaker"]], on="utt_id")
+    tag = run.name.split("_20")[0]
+    picks.drop(columns="path").to_csv(out / f"failures_{split}_{tag}.csv", index=False)
+
+    fcfg = Cfg({**rc, "frontend": Cfg({**rc.frontend, "name": "logspec", "instance_cmvn": False}),
+                "augment": Cfg({**rc.augment, "enabled": False})})
+    fe, d = Frontend(fcfg).eval(), rc.data
+    fig, axes = plt.subplots(2, n, figsize=(3.2 * n, 6), squeeze=False)
+    for ax in axes.flat:
+        ax.axis("off")
+    for row, (lab, name) in enumerate(((0, "bona fide flagged as spoof"), (1, "spoof passed as bona fide"))):
+        for col, r in enumerate(picks[picks.label == lab].itertuples()):
+            x = crop_or_pad(load_audio(r.path, d.sample_rate), d.max_len, d.eval_crop, d.pad_mode)
+            with torch.no_grad():
+                spec = fe(torch.from_numpy(x)[None])[0, 0].numpy()
+            ax = axes[row, col]
+            ax.imshow(spec, origin="lower", aspect="auto", cmap="magma")
+            ax.set_title(f"{r.speaker} ({r.utt_id})\nP(spoof) = {r.score:.4f}", fontsize=8)
+        axes[row, 0].text(-0.08, 0.5, name, transform=axes[row, 0].transAxes, rotation=90,
+                          ha="right", va="center", fontsize=9)
+    fig.suptitle(f"Most confident wrong {SPLIT_NAMES[split]} predictions: {tag} (first 4 s, log spectrogram)")
+    _save(fig, out, f"failures_{split}_{tag}.png", dpi)
+
+
 # ---------------------------------------------------------------- main
 
 
@@ -181,6 +224,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cfg", default="configs/base.yaml")
     ap.add_argument("--run", type=Path, help="also draw per-run figures for this run")
+    ap.add_argument("--failures", action="store_true", help="with --run: most confident wrong ITW predictions")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cfg = load_config(args.cfg)
@@ -197,6 +241,8 @@ def main() -> None:
     loss_curves(summary, Path(cfg.paths.runs), cfg.plots.curves, cfg.train.early_stop_patience, out, dpi)
     if args.run:
         run_figures(args.run, out, dpi)
+    if args.run and args.failures:
+        failure_examples(args.run, cfg, out, cfg.plots.failures_per_class, dpi)
 
 
 if __name__ == "__main__":

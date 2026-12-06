@@ -1,0 +1,14 @@
+$ curl -F "file=@LA_E_2775552.flac" http://localhost:8000/predict
+{
+    "p_spoof": 0.9999947547912598,
+    "label": "spoof",
+    "threshold": 0.6359395980834961,
+    "duration_s": 6.702,
+    "n_windows": 3,
+    "window_scores": [
+        1.0,
+        1.0,
+        0.999984
+    ],
+    "latency_ms": 781.6
+}
