@@ -35,6 +35,9 @@ def model_card(run: Path) -> dict:
         "git_hash": (run / "git_hash.txt").read_text(encoding="utf-8").strip(),
         "threshold": metrics["dev_threshold"],
         "eer": {split: m["eer"] for split, m in metrics["splits"].items()},
+        # accuracy at the served (dev) threshold, averaged over the two classes
+        "balanced_accuracy": {split: m["balanced_accuracy"] for split, m in metrics["splits"].items()
+                              if "balanced_accuracy" in m},
         "exported_at": datetime.now().isoformat(timespec="seconds"),
     }
 
